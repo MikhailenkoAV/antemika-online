@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcile,canPublish} from './reconcile.mjs';
+import {discover} from './discover.mjs';
+import {syncRegistry} from './registry.mjs';
+const item={id:'f',ownerId:'g',category:'Галерея',revision:'1',name:'file.pdf'};
+const approved={...item,approvedRevision:'1',publish:true,view:true,download:true,status:'approved'};
+test('new files denied',()=>{const [r]=reconcile([],[item]);assert.equal(r.publish,false);assert.equal(r.view,false);assert.equal(r.download,false);});
+test('unchanged approval retained',()=>assert.equal(reconcile([approved],[item])[0].publish,true));
+test('changed revision revoked',()=>assert.equal(reconcile([approved],[{...item,revision:'2'}])[0].publish,false));
+test('moved file revoked',()=>assert.equal(reconcile([approved],[{...item,category:'other'}])[0].publish,false));
+test('missing file revoked',()=>assert.equal(reconcile([approved],[])[0].status,'missing'));
+test('duplicate rejected',()=>assert.throws(()=>reconcile([],[item,item])));
+test('owner permission required',()=>{assert.equal(canPublish(approved,{id:'g',publish:false,materials:true}),false);assert.equal(canPublish(approved,{id:'g',publish:true,materials:true}),true);});
+test('discovery ignores working materials',async()=>{
+ const folder=(id,name)=>({id,name,mimeType:'application/vnd.google-apps.folder'});
+ const data={root:[folder('games','02. Игры'),folder('news','03. Новости')],games:[folder('g','Game')],news:[],g:[{id:'p',name:'Паспорт игры',mimeType:'application/vnd.google-apps.spreadsheet'},folder('gallery','Галерея'),folder('work','Рабочие материалы')],gallery:[{id:'f',name:'file.pdf',mimeType:'application/pdf',version:'1'}]};
+ const fetcher=async url=>{const q=new URL(url).searchParams.get('q');const id=q.split("'")[1];assert.ok(id in data);return {ok:true,json:async()=>({files:data[id]})};};
+ const r=await discover({token:'test',root:'root',fetcher});assert.equal(r.materials.length,1);assert.equal(r.materials[0].publish,false);assert.equal(r.errors.length,0);
+});
+test('registry rejects unknown schema without writing',async()=>{let calls=0;await assert.rejects(syncRegistry({token:'test',root:'root',registry:'registry',write:true,fetcher:async(_url,opts)=>{calls++;assert.equal(opts.method,'GET');return {ok:true,json:async()=>({values:[['wrong']]})};}}),/schema/);assert.equal(calls,1);});
