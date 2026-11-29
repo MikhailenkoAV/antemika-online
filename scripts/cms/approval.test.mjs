@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {approveMaterial,revokeMaterial} from './approval.mjs';
+import {reconcile} from './reconcile.mjs';
+const item={id:'f',ownerId:'g',category:'Галерея',revision:'2',status:'pending'};
+const decision={id:'f',revision:'2',publish:true,view:true,download:false};
+test('explicit approval binds revision',()=>{const r=approveMaterial(item,decision);assert.equal(r.approvedRevision,'2');assert.equal(r.download,false);assert.equal(reconcile([r],[item])[0].publish,true);});
+test('stale decision rejected',()=>assert.throws(()=>approveMaterial(item,{...decision,revision:'1'})));
+test('missing file rejected',()=>assert.throws(()=>approveMaterial({...item,status:'missing'},decision)));
+test('implicit permission rejected',()=>assert.throws(()=>approveMaterial(item,{...decision,view:undefined})));
+test('access without publication rejected',()=>assert.throws(()=>approveMaterial(item,{...decision,publish:false})));
+test('publication without access rejected',()=>assert.throws(()=>approveMaterial(item,{...decision,view:false})));
+test('revocation clears permissions',()=>{const r=revokeMaterial(approveMaterial(item,decision));assert.equal(r.approvedRevision,null);assert.equal(r.publish,false);assert.equal(r.view,false);assert.equal(r.download,false);});
+test('changed revision invalidates approval',()=>assert.equal(reconcile([approveMaterial(item,decision)],[{...item,revision:'3'}])[0].publish,false));
