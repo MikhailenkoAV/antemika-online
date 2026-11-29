@@ -12,7 +12,7 @@ export async function syncRegistry({token,root,registry,fetcher=fetch,write=fals
  const snapshot=await request('GET');
  const rows=snapshot.values??[];
  if(headers.some((h,i)=>rows[0]?.[i]!==h))throw new Error('Unexpected registry schema');
- const previous=rows.slice(1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>({id:r[0],type:r[1],ownerId:r[2],ownerName:r[3],name:r[4],displayName:r[5],category:r[6],version:r[7],mimeType:r[8],size:r[9],revision:r[10],approvedRevision:r[11],publish:r[12]===true,view:r[13]===true,download:r[14]===true,order:r[15],status:r[16]}));
+ const previous=rows.slice(1).filter(r=>r.some((v,i)=>v!==''&&v!=null&&!(i>=12&&i<=14&&v===false))).map(r=>({id:r[0],type:r[1],ownerId:r[2],ownerName:r[3],name:r[4],displayName:r[5],category:r[6],version:r[7],mimeType:r[8],size:r[9],revision:r[10],approvedRevision:r[11],publish:r[12]===true,view:r[13]===true,download:r[14]===true,order:r[15],status:r[16]}));
  const found=await discover({token,root,fetcher});
  if(found.errors.length)throw new Error('Discovery validation failed; registry unchanged');
  const next=reconcile(previous,found.materials);
