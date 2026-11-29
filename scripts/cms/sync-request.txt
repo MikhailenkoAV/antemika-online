@@ -1,1 +1,1 @@
-Request 0002 — verify revocation after test document content edit
+Request 0003 — verify renewed approval of revision 6
