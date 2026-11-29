@@ -1,1 +1,1 @@
-Request 0001 — dry run publication pipeline
+Request 0002 — complete package regression and dry run
