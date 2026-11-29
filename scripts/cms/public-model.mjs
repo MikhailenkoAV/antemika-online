@@ -13,5 +13,5 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const selected=selectMaterials({...found,registry:approvals});
  const entries=publicOwners(found.owners);
  // Material IDs remain internal until verified asset export is implemented.
- return {model:{schemaVersion:1,games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected};
+ return {model:{schemaVersion:1,games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
 }
