@@ -31,3 +31,8 @@ jobs:
           npm run build
           test -f dist/games/index.html
           test ! -e dist/games/test-game/index.html
+      - name: Material viewer browser checks
+        run: |
+          npm install --no-save @playwright/test@1.51.1
+          npx playwright install --with-deps chromium
+          node scripts/cms/viewer-browser-test.mjs
