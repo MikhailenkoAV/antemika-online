@@ -16,12 +16,12 @@ export async function preparePackage({token,root,registry,fetcher=fetch}){
    await writeFile(join(dir,'assets',asset.filename),asset.bytes);
    manifest.push({file,asset:{path:'cms-assets/'+asset.filename,name:file.displayName,mimeType:file.mimeType,view:file.view,download:file.download}});
   }
+  const {loadOwners}=await import('./load.mjs');
+  const current=await loadOwners({token,root,fetcher});
   const final=await buildPublicModel({token,root,registry,fetcher});
   const signature=x=>JSON.stringify({model:x.model,selected:[...x.selected].sort((a,b)=>a.id.localeCompare(b.id))});
   if(signature(initial)!==signature(final))throw Error('CMS changed during preparation');
   // Resolve ownership privately; never expose Drive identifiers.
-  const {loadOwners}=await import('./load.mjs');
-  const current=await loadOwners({token,root,fetcher});
   const owners=new Map(current.owners.map(o=>[o.id,o]));
   for(const {file,asset} of manifest){
    const owner=owners.get(file.ownerId);
