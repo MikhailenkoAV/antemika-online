@@ -1,6 +1,9 @@
 name: CMS preview
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/cms/preview-request.txt']
 permissions:
   contents: read
   id-token: write
@@ -29,3 +32,10 @@ jobs:
           CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
         run: |
           node --input-type=module -e 'import {syncRegistry} from "./scripts/cms/registry.mjs"; console.log(await syncRegistry({token:process.env.CMS_ACCESS_TOKEN,root:process.env.CMS_ROOT_ID,registry:process.env.CMS_REGISTRY_ID}));'
+      - name: Validate public model
+        env:
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CMS_ROOT_ID: ${{ secrets.CMS_ROOT_ID }}
+          CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
+        run: |
+          node --input-type=module -e 'import {buildPublicModel} from "./scripts/cms/public-model.mjs"; const {model,selected}=await buildPublicModel({token:process.env.CMS_ACCESS_TOKEN,root:process.env.CMS_ROOT_ID,registry:process.env.CMS_REGISTRY_ID}); console.log({games:model.games.length,news:model.news.length,materials:selected.length});'
