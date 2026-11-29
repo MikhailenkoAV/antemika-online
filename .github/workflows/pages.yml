@@ -18,15 +18,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run build
       - uses: actions/configure-pages@v5
-      - name: Prepare static site
-        run: |
-          test -s index.html
-          mkdir -p _site
-          cp index.html _site/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
-      - name: Deploy
+          path: dist
+      - uses: actions/deploy-pages@v4
         id: deployment
-        uses: actions/deploy-pages@v4
