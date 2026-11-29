@@ -1,0 +1,33 @@
+name: CMS integration tests
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/cms/integration-request.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: node --test scripts/cms/*.test.mjs
+      - run: npm run build
+      - name: Build with synthetic CMS data
+        run: |
+          mkdir -p src/generated
+          echo '{"schemaVersion":1,"games":[{"type":"game","slug":"test-game","title":"Test","summary":"Test summary","status":"Test","homepage":true}],"news":[{"type":"news","slug":"test-news","title":"Test news","summary":"Test summary","homepage":true,"date":"2026-01-01","category":"Test","body":"Test body"}]}' > src/generated/cms.json
+          npm run build
+          test -f dist/games/test-game/index.html
+          test -f dist/news/test-news/index.html
+          test ! -e dist/games/pravo-na-oshibku/index.html
+      - name: Build empty CMS catalog
+        run: |
+          echo '{"schemaVersion":1,"games":[],"news":[]}' > src/generated/cms.json
+          npm run build
+          test -f dist/games/index.html
+          test ! -e dist/games/test-game/index.html
