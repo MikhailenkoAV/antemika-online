@@ -5,7 +5,7 @@ export async function syncRegistry({token,root,registry,fetcher=fetch,write=fals
  if(!token||!root||!registry||!/^[A-Za-z0-9_-]+$/.test(registry))throw new Error('Missing or invalid CMS configuration');
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+registry+'/values/'+encodeURIComponent('Материалы!A1:S');
  async function request(method,body){
-  const r=await fetcher(url+(method==='PUT'?'?valueInputOption=RAW':''),{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  const r=await fetcher(url+(method==='PUT'?'?valueInputOption=RAW':'?valueRenderOption=UNFORMATTED_VALUE'),{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   if(!r.ok)throw new Error('Registry API error: '+r.status);
   return r.json();
  }
