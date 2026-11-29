@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {selectMaterials} from './select-materials.mjs';
+const owner={id:'o',type:'game',publish:true,passport:{publish:true,publish_cover:true,publish_gallery:false,publish_materials:false}};
+const file={id:'f',ownerId:'o',type:'game',category:'Обложка и логотип',revision:'6',name:'cover.png'};
+const approval={...file,status:'approved',approvedRevision:'6',publish:true,view:true,download:false};
+const run=(o=owner,f=file,a=approval)=>selectMaterials({owners:[o],materials:[f],registry:[a]});
+test('approved cover independent of materials flag',()=>assert.equal(run().length,1));
+test('owner disabled',()=>assert.equal(run({...owner,publish:false}).length,0));
+test('passport disabled',()=>assert.equal(run({...owner,passport:{...owner.passport,publish:false}}).length,0));
+test('category disabled',()=>assert.equal(run({...owner,passport:{...owner.passport,publish_cover:false}}).length,0));
+test('revision changed',()=>assert.equal(run(owner,{...file,revision:'7'}).length,0));
+test('missing approval',()=>assert.equal(selectMaterials({owners:[owner],materials:[file],registry:[]}).length,0));
+test('moved file',()=>assert.equal(run(owner,{...file,category:'Галерея'}).length,0));
+test('missing status',()=>assert.equal(run(owner,file,{...approval,status:'missing'}).length,0));
+test('no access mode',()=>assert.equal(run(owner,file,{...approval,view:false}).length,0));
+test('duplicate approval rejected',()=>assert.throws(()=>selectMaterials({owners:[owner],materials:[file],registry:[approval,approval]})));
+test('news attachment uses own category flag',()=>{const f={...file,type:'news',category:'Вложения'};const o={...owner,type:'news',passport:{publish:true,publish_materials:true}};assert.equal(run(o,f,{...approval,type:'news',category:'Вложения'}).length,1)});
