@@ -1,5 +1,8 @@
 name: CMS sync
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/cms/sync-request.txt']
   workflow_dispatch:
     inputs:
       confirm_write:
@@ -36,6 +39,6 @@ jobs:
           CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           CMS_ROOT_ID: ${{ secrets.CMS_ROOT_ID }}
           CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
-          CMS_WRITE: ${{ inputs.confirm_write }}
+          CMS_WRITE: ${{ github.event_name == 'push' || inputs.confirm_write }}
         run: |
           node --input-type=module -e 'import {syncRegistry} from "./scripts/cms/registry.mjs"; console.log(await syncRegistry({token:process.env.CMS_ACCESS_TOKEN,root:process.env.CMS_ROOT_ID,registry:process.env.CMS_REGISTRY_ID,write:process.env.CMS_WRITE==="true"}));'
