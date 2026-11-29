@@ -1,0 +1,2 @@
+export interface Game {slug:string;name:string;desc:string;symbol:string;status:string;kind:string;order?:number;players?:string;age?:string;duration?:string;description?:string;features?:string[];gallery?:string[];rules?:string;printAndPlay?:string;online?:string;cover?:string}
+export const games=Object.values(import.meta.glob<Game>('./games/*.json',{eager:true,import:'default'})).sort((a,b)=>(a.order??999)-(b.order??999)||a.name.localeCompare(b.name,'ru'));
