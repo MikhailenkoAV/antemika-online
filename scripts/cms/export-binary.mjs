@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-const binaryTypes=new Map([['application/pdf','pdf'],['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['text/plain','txt'],['application/zip','zip']]);
+const binaryTypes=new Map([['application/pdf','pdf'],['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['text/plain','txt'],['application/zip','zip'],['application/vnd.rar','rar'],['audio/mpeg','mp3'],['audio/ogg','ogg'],['audio/wav','wav'],['video/mp4','mp4'],['video/webm','webm']]);
 export async function exportApprovedBinary({file,token,fetcher=fetch,maxBytes=25*1024*1024}){
  if(!token||!file.id||!/^[A-Za-z0-9_-]+$/.test(file.id)||!/^md5:[a-f0-9]{32}$/i.test(file.revision??''))throw Error('Unsupported or unverified binary revision');
  const ext=binaryTypes.get(file.mimeType);
