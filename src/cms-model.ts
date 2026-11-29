@@ -1,0 +1,15 @@
+import type {Game} from './catalog';
+export interface CmsGame {type:'game';slug:string;title:string;summary:string;status:string;homepage:boolean;description?:string;genre?:string;players?:string;age?:string;duration?:string}
+export interface CmsNews {type:'news';slug:string;title:string;summary:string;homepage:boolean;date:string;category:string;body:string;related_game?:string}
+export interface CmsModel {schemaVersion:1;games:CmsGame[];news:CmsNews[]}
+export function adaptCms(model:CmsModel):{games:Game[];news:CmsNews[]} {
+ if(model.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw new Error('Unsupported CMS model');
+ for(const entries of [model.games,model.news]){
+  const slugs=new Set<string>();
+  for(const entry of entries){
+   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.slug)||slugs.has(entry.slug))throw new Error('Invalid CMS route');
+   slugs.add(entry.slug);
+  }
+ }
+ return {games:model.games.map(g=>({slug:g.slug,name:g.title,desc:g.summary,status:g.status,kind:g.genre||'',symbol:'◇',description:g.description,players:g.players,age:g.age,duration:g.duration,homepage:g.homepage})),news:[...model.news].sort((a,b)=>b.date.localeCompare(a.date))};
+}
