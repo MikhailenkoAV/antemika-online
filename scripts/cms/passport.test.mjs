@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parsePassport,readPassport} from './passport.mjs';
+const game={schema_version:'1',title:'Test',slug:'test-game',summary:'Summary',status:'Draft',description:'',genre:'',players:'',age:'',duration:'',online_url:'',publish:false,homepage:false,publish_cover:false,publish_gallery:false,publish_materials:false,publish_specs:false,online_enabled:false};
+const news={schema_version:'1',title:'',slug:'',summary:'',date:'',category:'',body:'',related_game:'',publish:false,homepage:false,publish_cover:false,publish_gallery:false,publish_materials:false};
+const rows=x=>[['Код поля','Параметр','Значение'],...Object.entries(x).map(([k,v])=>[k,k,v])];
+test('game draft defaults to private',()=>assert.equal(parsePassport(rows(game),'game').publish,false));
+test('empty news draft accepted',()=>assert.equal(parsePassport(rows(news),'news').publish,false));
+test('published game accepted',()=>assert.equal(parsePassport(rows({...game,publish:true}),'game').slug,'test-game'));
+test('reject string checkbox',()=>assert.throws(()=>parsePassport(rows({...game,publish:'true'}),'game')));
+test('reject invalid slug',()=>assert.throws(()=>parsePassport(rows({...game,publish:true,slug:'../private'}),'game')));
+test('reject duplicate field',()=>assert.throws(()=>parsePassport([...rows(game),['title','Title','Other']],'game')));
+test('reject missing required field',()=>assert.throws(()=>parsePassport(rows({...game,publish:true,title:''}),'game')));
+test('reject unsupported schema',()=>assert.throws(()=>parsePassport(rows({...game,schema_version:'2'}),'game')));
+test('reject incomplete published news',()=>assert.throws(()=>parsePassport(rows({...news,publish:true}),'news')));
+test('read uses raw values',async()=>{const p=await readPassport({token:'test',id:'abc',type:'game',fetcher:async(url)=>{assert.match(url,/valueRenderOption=UNFORMATTED_VALUE/);return {ok:true,json:async()=>({values:rows(game)})}}});assert.equal(p.publish,false)});
