@@ -10,6 +10,7 @@ export async function preparePackage({token,root,registry,fetcher=fetch}){
   await mkdir(join(dir,'assets'));
   const manifest=[];let total=0;
   for(const file of initial.selected){
+   if(['application/zip','application/vnd.rar'].includes(file.mimeType)&&(!file.download||file.view))throw Error('Archives require download-only permission');
    const asset=await exportApprovedBinary({file,token,fetcher});
    total+=asset.bytes.length;
    if(total>100*1024*1024)throw Error('Package exceeds size limit');
