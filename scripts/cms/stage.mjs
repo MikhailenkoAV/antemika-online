@@ -6,7 +6,7 @@ try{
  const assets=await readdir(dir+'/assets');
  const expected=new Set();
  for(const entry of [...model.games,...model.news])for(const a of entry.materials??[]){
-  if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip)$/.test(a.path)||(!a.view&&!a.download))throw Error('Invalid public asset');
+  if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(a.path)||(!a.view&&!a.download))throw Error('Invalid public asset');
   expected.add(a.path.slice(11));
  }
  if(assets.length!==expected.size||assets.some(a=>!expected.has(a)))throw Error('Unexpected public asset');
