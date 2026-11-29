@@ -16,17 +16,15 @@ export async function preparePackage({token,root,registry,fetcher=fetch}){
    await writeFile(join(dir,'assets',asset.filename),asset.bytes);
    manifest.push({file,asset:{path:'cms-assets/'+asset.filename,name:file.displayName,mimeType:file.mimeType,view:file.view,download:file.download}});
   }
-  const {loadOwners}=await import('./load.mjs');
-  const current=await loadOwners({token,root,fetcher});
   const final=await buildPublicModel({token,root,registry,fetcher});
-  const signature=x=>JSON.stringify({model:x.model,selected:[...x.selected].sort((a,b)=>a.id.localeCompare(b.id))});
+  const signature=x=>JSON.stringify({model:x.model,owners:[...x.owners].sort((a,b)=>a.id.localeCompare(b.id)),selected:[...x.selected].sort((a,b)=>a.id.localeCompare(b.id))});
   if(signature(initial)!==signature(final))throw Error('CMS changed during preparation');
   // Resolve ownership privately; never expose Drive identifiers.
-  const owners=new Map(current.owners.map(o=>[o.id,o]));
+  const owners=new Map(final.owners.map(o=>[o.id,o]));
   for(const {file,asset} of manifest){
    const owner=owners.get(file.ownerId);
    if(!owner||owner.publish!==true)throw Error('Owner unavailable');
-   const entry=(owner.type==='game'?final.model.games:final.model.news).find(e=>e.slug===owner.passport.slug);
+   const entry=(owner.type==='game'?final.model.games:final.model.news).find(e=>e.slug===owner.slug);
    if(!entry)throw Error('Owner not in public model');
    (entry.materials??=[]).push({...asset,category:file.category});
   }
