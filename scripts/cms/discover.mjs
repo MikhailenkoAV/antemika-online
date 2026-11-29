@@ -34,7 +34,7 @@ export async function discover({token,root,fetcher=fetch}) {
     for(const f of await children(id)){
      if(f.name==='Рабочие материалы')continue;
      if(f.mimeType===folder)await walk(f.id,category);
-     else if(f.mimeType!=='application/vnd.google-apps.shortcut')result.materials.push({id:f.id,ownerId:owner.id,ownerName:owner.name,type,name:f.name,category,mimeType:f.mimeType,size:f.size??null,revision:f.md5Checksum&&f.version?f.version+':'+f.md5Checksum:f.version??null,approvedRevision:null,publish:false,view:false,download:false});
+     else if(f.mimeType!=='application/vnd.google-apps.shortcut')result.materials.push({id:f.id,ownerId:owner.id,ownerName:owner.name,type,name:f.name,category,mimeType:f.mimeType,size:f.size??null,revision:f.md5Checksum?'md5:'+f.md5Checksum:f.version??null,approvedRevision:null,publish:false,view:false,download:false});
     }
    }
    for(const category of allowed){
