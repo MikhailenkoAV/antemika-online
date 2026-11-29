@@ -7,3 +7,25 @@ header{padding-block:22px}nav a{padding:8px 0;border-bottom:2px solid transparen
 .brand{display:inline-flex;align-items:center;gap:12px}.brand img{border-radius:50%;object-fit:contain;flex-shrink:0}
 
 .menu-toggle{display:none;background:transparent;border:1px solid #B8C6C9;color:#FCE8CB;border-radius:8px;padding:8px 14px;font:inherit}.detail{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:32px;align-items:center;margin-top:24px}.detail .art{height:auto;aspect-ratio:1}.detail h1{margin:12px 0}.game:focus-visible,.button:focus-visible,.menu-toggle:focus-visible{outline:2px solid #F36B16;outline-offset:4px}@media(max-width:600px){.menu-toggle{display:block}header nav{display:none}header nav.open{display:flex;flex-direction:column;align-items:stretch}header nav a{padding:10px 0}.detail{grid-template-columns:1fr;gap:16px}.detail .art{aspect-ratio:16/9}.brand{font-size:25px}.brand img{width:40px;height:40px}}
+
+/* Motion system */
+@keyframes page-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes portal-breathe{0%,100%{transform:rotate(-25deg) scale(1);opacity:.55}50%{transform:rotate(-25deg) scale(1.06);opacity:.9}}
+@keyframes menu-enter{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+main{animation:page-enter .38s cubic-bezier(.2,.7,.2,1) both}
+.hero:after{animation:portal-breathe 7s ease-in-out infinite}
+.button,.menu-toggle{transition:background .2s,color .2s,transform .2s,box-shadow .2s;touch-action:manipulation}
+.button:active,.menu-toggle:active{transform:scale(.97)}
+.game{transition:transform .24s,border-color .24s,box-shadow .24s}
+.game .art{overflow:hidden;transition:filter .25s,transform .25s}
+.game:active{transform:scale(.985)}
+nav a{transition:color .2s,border-color .2s}
+.brand img{transition:transform .35s}
+@media(hover:hover){.button:hover{transform:translateY(-2px);box-shadow:0 6px 24px #F36B1633}.game:hover{box-shadow:0 12px 30px #0004}.game:hover .art{filter:brightness(1.15)}.brand:hover img{transform:rotate(-7deg)}nav a:hover{color:#F36B16}}
+@media(max-width:600px){header nav.open{animation:menu-enter .22s ease-out both}}
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:160ms ease-in both motion-out}
+::view-transition-new(root){animation:260ms ease-out both motion-in}
+@keyframes motion-out{to{opacity:0}}
+@keyframes motion-in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}::view-transition-old(root),::view-transition-new(root){animation:none!important}}
