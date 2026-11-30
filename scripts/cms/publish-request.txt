@@ -1,1 +1,1 @@
-v0.15.3 — compact licensing notice — unchanged approved release
+v0.15.4 — publisher-first titles and domain-ready build — unchanged approved release
