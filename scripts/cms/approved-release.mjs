@@ -7,6 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {digest,canonical,verifyRelease} from './release-gate.mjs';
 import {verifyPreviewReceipt} from './preview-receipt.mjs';
 import {validateDist} from './validate-dist.mjs';
+import {makeReconciliationReceipt,writePrivateResult} from './reconciliation.mjs';
 import {siteOrigin} from '../seo.mjs';
 const sha=/^[a-f0-9]{64}$/,uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const check=(x,m)=>{if(!x)throw Error(m)};
@@ -97,7 +98,7 @@ export async function extractApprovedPreview({approval,receipt,zip,target,now=Da
   verifyRelease({baseline:baselineModel,candidate:model,manifest:candidate,trustedDigest:approval.candidateDigest,codeSha:approval.codeSha,origin:approval.origin,queueHash:approval.queueHash,now});
   const dist=join(unpacked,'site');check(canonical(await inspectTree(dist))===canonical(preview.files),'SITE_INVENTORY_MISMATCH');
   await validateDist({model,dir:dist});
-  return {dist,baselineFiles:baseline.files,files:preview.files,removedRoutes:candidate.scope.filter(x=>x.action==='remove').map(x=>x.route+'/'),buildDigest:approval.buildDigest};
+  return {dist,baselineFiles:baseline.files,files:preview.files,removedRoutes:candidate.scope.filter(x=>x.action==='remove').map(x=>x.route+'/'),buildDigest:approval.buildDigest,model,manifest:candidate};
  }catch(e){await rm(target,{recursive:true,force:true});throw e;}
 }
 // Exact bytes over authenticated HTTPS. No TLS bypass and no redirect to a different origin.
@@ -132,6 +133,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   }else{
    check(result.buildDigest===process.env.CMS_EXPECTED_BUILD_DIGEST,'WRONG_DEPLOYED_BUILD');
    for(let i=0;;i++){try{console.log(await verifyRemoteInventory(result.files,{removedRoutes:result.removedRoutes}));break}catch(e){if(i===2)throw e;await new Promise(r=>setTimeout(r,15000));}}
+   // A trusted controller may export the signed receipt to a private directory. Never upload as a public artifact.
+   if(process.env.CMS_PRIVATE_RESULT_DIR){const receipt=makeReconciliationReceipt({approval:bundle.approval,model:result.model,manifest:result.manifest,files:result.files,runId:Number(process.env.GITHUB_RUN_ID),key:process.env.CMS_DEPLOYMENT_HMAC_KEY});await writePrivateResult({directory:process.env.CMS_PRIVATE_RESULT_DIR,name:'reconcile-'+bundle.approval.requestId+'.json',receipt});}
   }
  }catch(e){console.error(typeof e.message==='string'&&/^[A-Z_]{3,80}$/.test(e.message)?e.message:'APPROVED_RELEASE_FAILED');process.exitCode=1;}
 }

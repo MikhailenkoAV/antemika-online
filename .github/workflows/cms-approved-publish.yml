@@ -14,7 +14,7 @@ env:
   ANTEMIKA_SITE: custom
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -60,7 +60,7 @@ jobs:
           path: ${{ runner.temp }}/approved/unpacked/site
   deploy:
     needs: prepare
-    if: needs.prepare.result == 'success' && github.ref == 'refs/heads/main'
+    if: needs.prepare.result == 'success' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     permissions:
       pages: write
