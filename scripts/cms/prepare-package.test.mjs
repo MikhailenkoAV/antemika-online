@@ -7,7 +7,7 @@ const bytes=Buffer.from('approved test');
 const hash=createHash('md5').update(bytes).digest('hex');
 const folder='application/vnd.google-apps.folder';
 const f=(id,name)=>({id,name,mimeType:folder});
-const passport={schema_version:'1',title:'Test',slug:'test',summary:'Test',status:'Draft',description:'',genre:'',players:'',age:'',duration:'',online_url:'',publish:true,homepage:true,publish_cover:false,publish_gallery:false,publish_materials:true,publish_specs:false,online_enabled:false};
+const passport={schema_version:'1',title:'Test',slug:'test',summary:'Test',status:'Draft',description:'',genre:'',players:'',age:'',duration:'',online_url:'',publish:true,homepage:true,publish_cover:false,publish_gallery:false,publish_materials:true,publish_specs:false,online_enabled:false,publish_formats:true,edition_version:'1.0'};
 const asset={id:'asset',name:'test.txt',mimeType:'text/plain',md5Checksum:hash,size:String(bytes.length),trashed:false};
 const hidden={...asset,id:'hidden',name:'private.txt'};
 const headers=['ID файла','Тип владельца','ID папки владельца','Название владельца','Имя файла','Название на сайте','Категория','Версия','MIME-тип','Размер, байт','Редакция обнаружена','Редакция утверждена','Опубликовать','Просмотр','Скачивание','Порядок','Статус','Последняя проверка','Ошибка'];
@@ -17,10 +17,14 @@ function mock({approved=true,changed=false}={}){
  const fetcher=async raw=>{
   const u=new URL(raw);const json=x=>new Response(JSON.stringify(x));
   if(u.hostname==='sheets.googleapis.com'){
-   if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
    const range=decodeURIComponent(u.pathname.split('/values/')[1]??'');
+   if(range==="'Распространение'!A1:G100")return json({values:[['format_id','access_type','availability','description','action_url','publish','sort_order'],['pnp','free','available','','',true,1]]});
+   if(range==="'Издания'!A1:G100")return json({values:[['edition_id','edition_version','author','copyright_holder','publisher','licensor','publish'],['e1','1.0','A','H','P','L',true]]});
+   if(range==="'Лицензирование'!A1:G100")return json({values:[['edition_id','format_id','license_id','effective_date','exclusions','notice','publish'],['e1','pnp','test-license','2026-11-23','None','',true]]});
+   if(range==="'Правовые документы'!A1:G100")return json({values:[['license_id','title','revision','url','sha256','current','publish'],['test-license','Test','1.0','https://example.com/test.pdf','a'.repeat(64),true,true]]});
+   if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
    if(range==="'Форматы'!A1:B100")return json({values:[['format_id','label'],['pnp','Print & Play']]});
-   if(range==="'Привязки материалов'!A1:E1000")return json({values:[['file_id','owner_id','revision','format_id','material_type']]});
+   if(range==="'Привязки материалов'!A1:E1000")return json({values:[['file_id','owner_id','revision','format_id','material_type'],['asset','owner','md5:'+hash,'pnp','rules']]});
    if(range!=='Материалы!A1:S')throw Error('Unexpected sheet range: '+range);
    reads++;
    return json({values:[headers,['asset','game','owner','Test','test.txt','Test','Материалы для публикации','',asset.mimeType,asset.size,'md5:'+hash,'md5:'+hash,approved&&!(changed&&reads>1),true,false,1,'approved']]});
