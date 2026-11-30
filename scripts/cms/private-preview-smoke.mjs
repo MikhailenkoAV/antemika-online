@@ -3,7 +3,8 @@ import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash,createHmac} from 'node:crypto';
+import {verifyApproval,extractApprovedPreview,verifyRemoteInventory} from './approved-release.mjs';
 import assert from 'node:assert/strict';
 import {archiveBuild} from './build-archive.mjs';
 import {prepareRelease} from './release-gate.mjs';
@@ -26,5 +27,9 @@ try{
  assert.equal(result.publication,false);assert.equal(result.pages,14);assert.ok(result.shots>=4);
  const receipt=verifyPreviewReceipt(await readFile(join(output,'preview-'+requestId+'.json'),'utf8'),{key,now,requestId,queueRevision,queueHash});
  const zip=await readFile(join(output,receipt.archive.name));assert.equal(zip.length,receipt.archive.bytes);assert.equal(createHash('sha256').update(zip).digest('hex'),receipt.archive.sha256);
+ if(siteOrigin==='https://antemika-games.ru/'){
+ const approvalId='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',approvalKey='e'.repeat(64),approvalData={schema:1,requestId,approvalId,queueRevision,queueHash,candidateDigest:receipt.candidateDigest,buildDigest:receipt.buildDigest,archiveHash:receipt.archive.sha256,codeSha,origin:siteOrigin,due:manifest.due,created:new Date(now).toISOString(),expires:new Date(now+900000).toISOString(),publicationAuthorized:true};
+ const payload=Buffer.from(JSON.stringify(approvalData)).toString('base64'),signed=JSON.stringify({payload,mac:createHmac('sha256',approvalKey).update(payload).digest('hex')});const approval=verifyApproval(signed,{key:approvalKey,approvalId,now});const extracted=await extractApprovedPreview({approval,receipt,zip,target:join(root,'approved'),now});assert.equal(extracted.buildDigest,receipt.buildDigest);
+ await verifyRemoteInventory(extracted.files,{origin:siteOrigin,fetcher:async url=>{let p=new URL(url).pathname.slice(1);if(!p||p.endsWith('/'))p+='index.html';return new Response(await readFile(join(extracted.dist,p)))}});await assert.rejects(extractApprovedPreview({approval,receipt,zip:Buffer.concat([zip,Buffer.from('tamper')]),target:join(root,'bad'),now}));console.log('Approved release rehearsal: exact ZIP extracted and all public bytes verified using local mock; no deploy');}
  console.log('Private preview smoke: '+result.pages+' route checks, '+result.shots+' screenshots, signed archive — no publication');
 }finally{await rm(root,{recursive:true,force:true})}

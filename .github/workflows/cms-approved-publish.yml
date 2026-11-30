@@ -1,0 +1,106 @@
+name: CMS approved release
+run-name: CMS approved release ${{ inputs.approval_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      approval_id:
+        description: Opaque approved release identifier
+        type: string
+        required: true
+concurrency:
+  group: pages
+  cancel-in-progress: false
+env:
+  ANTEMIKA_SITE: custom
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      claim_time: ${{ steps.approval.outputs.claim_time }}
+      build_digest: ${{ steps.approval.outputs.build_digest }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Confirm deployment origin
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: node --input-type=module -e 'if(new URL(process.env.PAGES_BASE_URL).hostname!=="antemika-games.ru"||new URL(process.env.PAGES_BASE_URL).pathname!=="/")process.exit(1)'
+      - run: node --test scripts/cms/approved-release.test.mjs scripts/cms/preview-receipt.test.mjs
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+      - id: approval
+        name: Verify signed archive, current public baseline and consume approval
+        env:
+          CMS_APPROVAL_ID: ${{ inputs.approval_id }}
+          CMS_HANDOFF_FOLDER_ID: ${{ secrets.CMS_HANDOFF_FOLDER_ID }}
+          CMS_DEPLOYMENT_HMAC_KEY: ${{ secrets.CMS_DEPLOYMENT_HMAC_KEY }}
+          CMS_PREVIEW_HMAC_KEY: ${{ secrets.CMS_PREVIEW_HMAC_KEY }}
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CMS_GITHUB_CLAIM_TOKEN: ${{ github.token }}
+        run: node scripts/cms/approved-release.mjs prepare "$RUNNER_TEMP/approved"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/approved/unpacked/site
+  deploy:
+    needs: prepare
+    if: needs.prepare.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  verify:
+    needs: [prepare, deploy]
+    if: needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+      - name: Verify every approved public file over HTTPS
+        env:
+          CMS_APPROVAL_ID: ${{ inputs.approval_id }}
+          CMS_HANDOFF_FOLDER_ID: ${{ secrets.CMS_HANDOFF_FOLDER_ID }}
+          CMS_DEPLOYMENT_HMAC_KEY: ${{ secrets.CMS_DEPLOYMENT_HMAC_KEY }}
+          CMS_PREVIEW_HMAC_KEY: ${{ secrets.CMS_PREVIEW_HMAC_KEY }}
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CMS_CLAIM_TIME: ${{ needs.prepare.outputs.claim_time }}
+          CMS_EXPECTED_BUILD_DIGEST: ${{ needs.prepare.outputs.build_digest }}
+        run: node scripts/cms/approved-release.mjs verify "$RUNNER_TEMP/verified"

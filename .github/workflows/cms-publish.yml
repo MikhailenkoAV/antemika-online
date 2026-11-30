@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_publish == true)
+    if: github.ref == 'refs/heads/main' && vars.CMS_APPROVED_DEPLOY_ENABLED != 'true' && (github.event_name == 'push' || inputs.confirm_publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

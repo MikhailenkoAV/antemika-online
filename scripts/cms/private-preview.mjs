@@ -69,8 +69,9 @@ export async function buildPrivatePreview({archive,trustedSnapshotDigest,candida
   const built=spawnSync('npm',['run','build'],{cwd:work,env:env(),stdio:'pipe',timeout:120000,maxBuffer:4*1024*1024});check(built.status===0,'Private build failed');
   const dist=join(work,'dist');await validateDist({model:candidate,dir:dist});const files=await inventory(dist);
   const review=join(work,'review');await mkdir(review);const checked=await browserReview(dist,candidate,manifest.scope,review);check(canonical(files)===canonical(await inventory(dist)),'Preview changed during review');
-  const preview={schema:1,kind:'private-preview',origin:siteOrigin,codeSha:manifest.codeSha,candidateDigest:approveDigest(manifest),files,publicationAuthorized:false};
+  const preview={schema:2,kind:'private-preview',origin:siteOrigin,codeSha:manifest.codeSha,candidateDigest:approveDigest(manifest),baselineDigest:trustedSnapshotDigest,modelHash:digest(candidate),files,publicationAuthorized:false};
   const buildDigest=digest(preview);await writeFile(join(work,'preview-manifest.json'),JSON.stringify(preview));
+  for(const [name,value] of [['baseline-manifest.json',base.manifest],['baseline-model.json',base.model],['candidate-manifest.json',manifest],['candidate-model.json',candidate]])await writeFile(join(work,name),JSON.stringify(value));
   await writeFile(join(work,'READ-ME.txt'),'PRIVATE PREVIEW. Do not share or upload publicly.\nOpen review/*.png to inspect the screenshots. To view the full static site, start python3 -m http.server 8765 --bind 127.0.0.1 --directory site and open http://127.0.0.1:8765'+site.base+'\nPreview only; no publication is authorized.\n');
   await mkdir(output);created=true;const name='preview-'+requestId+'.zip';check(/^[a-f0-9-]{36}$/.test(requestId),'Invalid request ID');
   const zip=join(output,name);
@@ -81,7 +82,7 @@ export async function buildPrivatePreview({archive,trustedSnapshotDigest,candida
    ' for f in sorted((root/"dist").rglob("*")):',
    '  if f.is_file(): z.write(f,"site/"+(base+"/" if base else "")+f.relative_to(root/"dist").as_posix())',
    ' for f in sorted((root/"review").glob("*.png")): z.write(f,"review/"+f.name)',
-   ' for name in ["preview-manifest.json","READ-ME.txt"]: z.write(root/name,name)',
+   ' for name in ["preview-manifest.json","baseline-manifest.json","baseline-model.json","candidate-manifest.json","candidate-model.json","READ-ME.txt"]: z.write(root/name,name)',
   ].join('\n'),work,zip,site.base],{env:env(),stdio:'pipe',timeout:60000});check(zipped.status===0,'Preview ZIP failed');
   const size=(await lstat(zip)).size;check(size>0&&size<=25*1024*1024,'Preview ZIP exceeds limit');const bytes=await readFile(zip);
   const receipt={schema:1,requestId,queueRevision,queueHash:manifest.queueHash,candidateDigest:preview.candidateDigest,buildDigest,codeSha:manifest.codeSha,origin:siteOrigin,created:new Date(now).toISOString(),expires:new Date(now+86400000).toISOString(),archive:{name,bytes:size,sha256:hash(bytes)},publicationAuthorized:false};
