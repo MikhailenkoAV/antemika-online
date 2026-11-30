@@ -1,0 +1,29 @@
+name: Verify public ANT-001
+on:
+  push:
+    branches: [development/v0.14.10]
+    paths: ['.github/workflows/verify-public-ant.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare public PDF with verified archive
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, json, hashlib
+          key='https://disk.yandex.ru/i/EgSIO_W7vBJRvw'
+          api='https://cloud-api.yandex.net/v1/disk/public/resources/download?'+urllib.parse.urlencode({'public_key':key})
+          with urllib.request.urlopen(api,timeout=30) as r:
+              url=json.load(r)['href']
+          with urllib.request.urlopen(url,timeout=60) as r:
+              data=r.read(25000001)
+          assert data.startswith(b'%PDF-'), 'Not a PDF'
+          digest=hashlib.sha256(data).hexdigest()
+          print('Public PDF size:',len(data))
+          print('Public PDF SHA256:',digest)
+          assert len(data)==330249 and digest=='f0ed48c3aecf0218a66fb7a003825cd8654d7fc5c28b59843cd5fa1ed15f8b65', 'Archive mismatch'
+          print('MATCH')
+          PY
