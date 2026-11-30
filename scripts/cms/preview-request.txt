@@ -1,1 +1,1 @@
-v0.14.14: read-only lifecycle acceptance and final distribution validation; e62b29e1
+v0.14.14: repeat acceptance with snapshot and rate-limit recovery; 336ea1e8
