@@ -31,7 +31,7 @@ export async function readPassport({token,id,type,dictionary,fetcher=fetch}){
  if(!r.ok)throw Error('Passport read failed: '+r.status);
  const data=parsePassport((await r.json()).values,type);
  if(type==='game'&&data.publish_formats===true){
- const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent("'Распространение'!A1:G100")+'?valueRenderOption=UNFORMATTED_VALUE';
+ const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent("'Распространение'!A1:H100")+'?valueRenderOption=UNFORMATTED_VALUE';
  const response=await fetcher(endpoint,{headers:{Authorization:'Bearer '+token}});
  if(!response.ok)throw Error('Distribution read failed');
  data.formats=parseFormats((await response.json()).values??[],dictionary??new Map());
