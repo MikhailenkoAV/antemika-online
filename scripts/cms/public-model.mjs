@@ -2,7 +2,16 @@ import {loadOwners,publicOwners} from './load.mjs';
 import {selectMaterials} from './select-materials.mjs';
 export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  if(!registry||!/^[A-Za-z0-9_-]+$/.test(registry))throw Error('Invalid registry ID');
- const found=await loadOwners({token,root,fetcher});
+ async function readTab(range){
+ const response=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+registry+'/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE',{headers:{Authorization:'Bearer '+token}});
+ if(!response.ok)throw Error('CMS reference read failed');
+ return (await response.json()).values??[];
+ }
+ const dictionaryRows=await readTab("'Форматы'!A1:B100");
+ if(dictionaryRows[0]?.join('|')!=='format_id|label')throw Error('Invalid format dictionary');
+ const dictionary=new Map();
+ for(const [id,label] of dictionaryRows.slice(1)){if(!id&&!label)continue;if(typeof id!=='string'||!/^[a-z][a-z0-9_]*$/.test(id)||typeof label!=='string'||!label.trim()||dictionary.has(id))throw Error('Invalid dictionary entry');dictionary.set(id,label);}
+ const found=await loadOwners({token,root,dictionary,fetcher});
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+registry+'/values/'+encodeURIComponent('Материалы!A1:S')+'?valueRenderOption=UNFORMATTED_VALUE';
  const r=await fetcher(url,{headers:{Authorization:'Bearer '+token}});
  if(!r.ok)throw Error('Registry read failed');
@@ -10,7 +19,22 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const headers=['ID файла','Тип владельца','ID папки владельца','Название владельца','Имя файла','Название на сайте','Категория','Версия','MIME-тип','Размер, байт','Редакция обнаружена','Редакция утверждена','Опубликовать','Просмотр','Скачивание','Порядок','Статус','Последняя проверка','Ошибка'];
  if(headers.some((h,i)=>rows[0]?.[i]!==h))throw Error('Invalid registry schema');
  const approvals=rows.slice(1).filter(row=>row.some((v,i)=>v!=null&&v!==''&&!(i>=12&&i<=14&&v===false))).map(row=>({id:row[0],type:row[1],ownerId:row[2],displayName:row[5],category:row[6],revision:row[10],approvedRevision:row[11],publish:row[12],view:row[13],download:row[14],order:row[15],status:row[16]}));
- const selected=selectMaterials({...found,registry:approvals});
+ const bindingRows=await readTab("'Привязки материалов'!A1:E1000");
+ if(bindingRows[0]?.join('|')!=='file_id|owner_id|revision|format_id|material_type')throw Error('Invalid binding schema');
+ const bindings=new Map();
+ for(const [id,ownerId,revision,formatId,materialType] of bindingRows.slice(1)){
+ if(!id&&!ownerId&&!revision&&!formatId&&!materialType)continue;
+ if(!id||!ownerId||!revision||!dictionary.has(formatId)||!['rules','cards','player_sheets','boards','reference','components','archive','other'].includes(materialType)||bindings.has(id))throw Error('Invalid material binding');
+ bindings.set(id,{ownerId,revision,formatId,materialType});
+ }
+ const selected=selectMaterials({...found,registry:approvals}).flatMap(f=>{
+ const b=bindings.get(f.id);if(!b)return [f];
+ if(b.ownerId!==f.ownerId||b.revision!==f.revision)return [];
+ const owner=found.owners.find(o=>o.id===f.ownerId);
+ const format=owner?.passport?.formats?.find(x=>x.id===b.formatId&&x.publish===true);
+ if(owner?.passport?.publish_formats!==true||!format||format.availability!=='available')return [];
+ return [{...f,formatId:b.formatId,materialType:b.materialType}];
+ });
  const entries=publicOwners(found.owners);
  // Material IDs remain internal until verified asset export is implemented.
  return {model:{schemaVersion:1,games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
