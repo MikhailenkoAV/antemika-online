@@ -1,3 +1,4 @@
+import {publicFormats} from './formats.mjs';
 import {discover} from './discover.mjs';
 import {readPassport} from './passport.mjs';
 
@@ -20,7 +21,7 @@ export async function loadOwners({token,root,fetcher=fetch}){
 export function publicOwners(owners){
  return owners.filter(o=>o.publish===true&&o.passport.publish===true).map(({type,passport:p})=>{
   const base={type,slug:p.slug,title:p.title,summary:p.summary,homepage:p.homepage===true};
-  if(type==='game')return {...base,status:p.status,description:p.description||'',...(p.publish_specs===true?{genre:p.genre,players:p.players,age:p.age,duration:p.duration}:{} )};
+  if(type==='game')return {...base,status:p.status,description:p.description||'',formats:publicFormats(p),...(p.publish_specs===true?{genre:p.genre,players:p.players,age:p.age,duration:p.duration,editionVersion:p.edition_version||''}:{} )};
   return {...base,date:p.date,category:p.category,body:p.body,related_game:p.related_game||''};
  });
 }
