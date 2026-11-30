@@ -1,3 +1,4 @@
+import {parseContent} from './game-content.mjs';
 import {parseFormats} from './formats.mjs';
 // Read and validate CMS passports without publishing or writing data.
 const common=['schema_version','title','slug','summary','publish','homepage','publish_cover','publish_gallery','publish_materials'];
@@ -38,5 +39,6 @@ export async function readPassport({token,id,type,dictionary,fetcher=fetch}){
  if(!response.ok)throw Error('Distribution read failed');
  data.formats=parseFormats((await response.json()).values??[],dictionary??new Map());
  }
+ for(const [flag,sheet,kind] of [['publish_features','Особенности','features'],['publish_print_instructions','Печать и сборка','print']])if(type==='game'&&data[flag]===true){const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent("'"+sheet+"'!A1:G1000")+'?valueRenderOption=UNFORMATTED_VALUE';const response=await fetcher(endpoint,{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw Error('Content read failed');data[kind]=parseContent((await response.json()).values??[],kind);}
  return data;
 }
