@@ -3,9 +3,12 @@ on:
   push:
     branches: [main]
     paths: ['scripts/cms/publish-request.txt']
-  schedule:
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: 'Explicitly authorize the pinned release manifest'
+        type: boolean
+        default: false
 permissions:
   contents: read
   id-token: write
@@ -15,12 +18,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.CMS_LIVE == 'true')
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_publish == true)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: npm install
@@ -40,25 +45,34 @@ jobs:
           CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
         run: node scripts/cms/stage.mjs
       - run: npm run build
-      - name: Check package boundaries
-        run: |
-          test -f dist/index.html
-          test ! -e dist/src
-          test ! -e dist/.git
-          test ! -e dist/scripts
+      - name: Verify exact owner-authorized release and public license
+        run: node scripts/cms/launch-release.mjs --preflight
       - uses: actions/configure-pages@v5
-        if: vars.CMS_LIVE == 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: vars.CMS_LIVE == 'true'
         with:
           path: dist
   deploy:
     needs: prepare
-    if: vars.CMS_LIVE == 'true'
-    runs-on: ubuntu-latest
+    if: needs.prepare.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify deployed public site and all six assets
+        run: node scripts/cms/launch-release.mjs --public

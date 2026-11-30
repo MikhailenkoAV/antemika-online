@@ -26,8 +26,8 @@ export function parseEditionLicenses(editionRows,licenseRows,documents,formats){
  const key=JSON.stringify([editionId,formatId,licenseId]),edition=editions.get(editionId),doc=documents.get(licenseId);
  if(seen.has(key)||!edition||!formats.has(formatId)||!doc||typeof publish!=='boolean'||!nonempty(exclusions)||!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)||!Number.isFinite(Date.parse(effectiveDate))||new Date(effectiveDate).toISOString().slice(0,10)!==effectiveDate||typeof (notice??'')!=='string')throw Error('Invalid license assignment');
  seen.add(key);
- if(publish&&edition.publish&&doc.publish)notices.push({editionId,formatId,licenseId,effectiveDate,exclusions,notice:notice??'',edition:{id:edition.id,version:edition.version,author:edition.author,copyrightHolder:edition.copyrightHolder,publisher:edition.publisher,licensor:edition.licensor},document:{id:doc.id,title:doc.title,revision:doc.revision,url:doc.url,sha256:doc.sha256}});
+ if(publish&&edition.publish&&doc.publish&&effectiveDate<=new Date().toISOString().slice(0,10))notices.push({editionId,formatId,licenseId,effectiveDate,exclusions,notice:notice??'',edition:{id:edition.id,version:edition.version,author:edition.author,copyrightHolder:edition.copyrightHolder,publisher:edition.publisher,licensor:edition.licensor},document:{id:doc.id,title:doc.title,revision:doc.revision,url:doc.url,sha256:doc.sha256}});
  }
  return notices;
 }
-export function hasLicense(notices,editionId,formatId){return !!editionId&&!!formatId&&notices.some(n=>n.editionId===editionId&&n.formatId===formatId);}
+export function hasLicense(notices,editionId,formatId){return !!editionId&&!!formatId&&notices.some(n=>n.editionId===editionId&&n.formatId===formatId&&(/^ant001-a-v/.test(n.licenseId)||(/^ant001-b-v/.test(n.licenseId)&&formatId!=='pnp')));}
