@@ -1,2 +1,1 @@
-Request 0008 — complete distribution CMS regression
-Retry — format dictionary fixture correction
+Request 0010 — visual acceptance screenshots
