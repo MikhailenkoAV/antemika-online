@@ -11,20 +11,20 @@ const passport={schema_version:'1',title:'Test',slug:'test',summary:'Test',statu
 const asset={id:'asset',name:'test.txt',mimeType:'text/plain',md5Checksum:hash,size:String(bytes.length),trashed:false};
 const hidden={...asset,id:'hidden',name:'private.txt'};
 const headers=['ID файла','Тип владельца','ID папки владельца','Название владельца','Имя файла','Название на сайте','Категория','Версия','MIME-тип','Размер, байт','Редакция обнаружена','Редакция утверждена','Опубликовать','Просмотр','Скачивание','Порядок','Статус','Последняя проверка','Ошибка'];
-function mock({approved=true,changed=false}={}){
+function mock({approved=true,changed=false,boundEdition='e1'}={}){
  const downloads=[];let reads=0;
  const dirs={root:[f('games','02. Игры'),f('news','03. Новости')],games:[f('owner','Test')],news:[],owner:[{id:'passport',name:'Паспорт игры',mimeType:'application/vnd.google-apps.spreadsheet'},f('materials','Материалы для публикации'),f('work','Рабочие материалы')],materials:[asset,hidden],work:[{...hidden,id:'workfile'}]};
  const fetcher=async raw=>{
   const u=new URL(raw);const json=x=>new Response(JSON.stringify(x));
   if(u.hostname==='sheets.googleapis.com'){
    const range=decodeURIComponent(u.pathname.split('/values/')[1]??'');
-   if(range==="'Распространение'!A1:G100")return json({values:[['format_id','access_type','availability','description','action_url','publish','sort_order'],['pnp','free','available','','',true,1]]});
+   if(range==="'Распространение'!A1:H100")return json({values:[['format_id','access_type','availability','description','action_url','publish','sort_order','edition_id'],['pnp','free','available','','',true,1,'e1']]});
    if(range==="'Издания'!A1:G100")return json({values:[['edition_id','edition_version','author','copyright_holder','publisher','licensor','publish'],['e1','1.0','A','H','P','L',true]]});
    if(range==="'Лицензирование'!A1:G100")return json({values:[['edition_id','format_id','license_id','effective_date','exclusions','notice','publish'],['e1','pnp','test-license','2026-11-23','None','',true]]});
    if(range==="'Правовые документы'!A1:G100")return json({values:[['license_id','title','revision','url','sha256','current','publish'],['test-license','Test','1.0','https://example.com/test.pdf','a'.repeat(64),true,true]]});
    if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
    if(range==="'Форматы'!A1:B100")return json({values:[['format_id','label'],['pnp','Print & Play']]});
-   if(range==="'Привязки материалов'!A1:F1000")return json({values:[['file_id','owner_id','revision','format_id','material_type','edition_id'],['asset','owner','md5:'+hash,'pnp','rules','e1']]});
+   if(range==="'Привязки материалов'!A1:F1000")return json({values:[['file_id','owner_id','revision','format_id','material_type','edition_id'],['asset','owner','md5:'+hash,'pnp','rules',boundEdition]]});
    if(range!=='Материалы!A1:S')throw Error('Unexpected sheet range: '+range);
    reads++;
    return json({values:[headers,['asset','game','owner','Test','test.txt','Test','Материалы для публикации','',asset.mimeType,asset.size,'md5:'+hash,'md5:'+hash,approved&&!(changed&&reads>1),true,false,1,'approved']]});
@@ -44,3 +44,5 @@ test('package contains only approved asset and no private identifiers',async()=>
 });
 test('unapproved asset never downloaded',async()=>{const m=mock({approved:false});const p=await preparePackage({token:'test',root:'root',registry:'registry',fetcher:m.fetcher});try{assert.equal(p.files,0);assert.deepEqual(m.downloads,[]);}finally{await rm(p.dir,{recursive:true,force:true});}});
 test('revocation during package preparation aborts',async()=>{const m=mock({changed:true});await assert.rejects(preparePackage({token:'test',root:'root',registry:'registry',fetcher:m.fetcher}),/CMS changed/);});
+
+test('wrong edition never exported',async()=>{const m=mock({boundEdition:'e2'});const p=await preparePackage({token:'test',root:'root',registry:'registry',fetcher:m.fetcher});try{assert.equal(p.files,0);assert.deepEqual(m.downloads,[]);}finally{await rm(p.dir,{recursive:true,force:true});}});
