@@ -20,8 +20,8 @@ function mock({approved=true,changed=false,boundEdition='e1'}={}){
    const range=decodeURIComponent(u.pathname.split('/values/')[1]??'');
    if(range==="'Распространение'!A1:H100")return json({values:[['format_id','access_type','availability','description','action_url','publish','sort_order','edition_id'],['pnp','free','available','','',true,1,'e1']]});
    if(range==="'Издания'!A1:G100")return json({values:[['edition_id','edition_version','author','copyright_holder','publisher','licensor','publish'],['e1','1.0','A','H','P','L',true]]});
-   if(range==="'Лицензирование'!A1:G100")return json({values:[['edition_id','format_id','license_id','effective_date','exclusions','notice','publish'],['e1','pnp','test-license','2026-11-23','None','',true]]});
-   if(range==="'Правовые документы'!A1:G100")return json({values:[['license_id','title','revision','url','sha256','current','publish'],['test-license','Test','1.0','https://example.com/test.pdf','a'.repeat(64),true,true]]});
+   if(range==="'Лицензирование'!A1:G100")return json({values:[['edition_id','format_id','license_id','effective_date','exclusions','notice','publish'],['e1','pnp','ant001-a-v1.0','2026-11-23','None','',true]]});
+   if(range==="'Правовые документы'!A1:G100")return json({values:[['license_id','title','revision','url','sha256','current','publish'],['ant001-a-v1.0','Test','1.0','https://example.com/test.pdf','a'.repeat(64),true,true]]});
    if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
    if(range==="'Форматы'!A1:B100")return json({values:[['format_id','label'],['pnp','Print & Play']]});
    if(range==="'Привязки материалов'!A1:F1000")return json({values:[['file_id','owner_id','revision','format_id','material_type','edition_id'],['asset','owner','md5:'+hash,'pnp','rules',boundEdition]]});
