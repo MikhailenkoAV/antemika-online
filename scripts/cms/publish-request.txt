@@ -1,1 +1,1 @@
-v0.15.0 — owner-authorized manual launch — Perepletenie 1.0 and first news
+v0.15.1 — PDF viewer simplification — unchanged approved release
