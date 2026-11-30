@@ -1,6 +1,7 @@
 // Read-only acceptance rehearsal. Never writes to Google or publishes artifacts.
 import {discover} from './discover.mjs';
 import {preparePackage} from './prepare-package.mjs';
+import {buildPublicModel} from './public-model.mjs';
 import {validateDist} from './validate-dist.mjs';
 import {readFile,readdir,rm,mkdir,cp,access} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -47,6 +48,34 @@ const mapKinds={'Распространение':'formats','Издания':'edi
 const getSheetURL=(id,range)=>'https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE';
 async function assertAbsent(path){try{await access(path);}catch(e){if(e.code==='ENOENT')return;throw e;}throw Error('OUTPUT_ALREADY_EXISTS');}
 const safeEnv=()=>Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CMS_')&&!k.includes('GOOGLE')&&!k.includes('TOKEN')));
+// Real unpublished passports: enable only in memory, never export their files.
+async function rehearseCatalog({token,root,registry,fetcher,found}){
+ const owners=new Map(found.owners.map(o=>[o.passportId,o]));
+ const baseline=await buildPublicModel({token,root,registry,fetcher});
+ check(baseline.model.games.length===0&&baseline.model.news.length===0&&baseline.selected.length===0,'LIVE_BASELINE');
+ const overlay=async(url,options)=>{
+  const response=await fetcher(url,options),address=sheetAddress(url);
+  if(!response.ok||!address||tableName(address.range)!=='Паспорт'||!owners.has(address.id))return response;
+  const data=await response.json(),owner=owners.get(address.id);
+  const values=rows(data).map(row=>{
+   const r=[...row];
+   if(r[0]==='publish'||r[0]==='homepage')r[2]=true;
+   else if(r[0]?.startsWith('publish_')||r[0]==='online_enabled')r[2]=false;
+   // This is a synthetic date only in a read-only test, not a release date.
+   else if(owner.type==='news'&&r[0]==='date'&&!r[2])r[2]='2026-01-01';
+   return r;
+  });
+  return new Response(JSON.stringify({...data,values}),{headers:{'Content-Type':'application/json'}});
+ };
+ const draft=await buildPublicModel({token,root,registry,fetcher:overlay});
+ const expectedGames=found.owners.filter(o=>o.type==='game').length,expectedNews=found.owners.filter(o=>o.type==='news').length;
+ check(draft.model.games.length===expectedGames&&draft.model.news.length===expectedNews&&draft.selected.length===0,'CATALOG_REHEARSAL');
+ check([...draft.model.games,...draft.model.news].every(e=>e.homepage===true),'CATALOG_HOMEPAGE');
+ const withdrawn=await buildPublicModel({token,root,registry,fetcher});
+ check(withdrawn.model.games.length===0&&withdrawn.model.news.length===0&&withdrawn.selected.length===0,'CATALOG_WITHDRAWAL');
+ return {catalogGames:expectedGames,catalogNews:expectedNews,catalogWithdrawn:true};
+}
+
 export async function rehearse({token,root,registry,slug='perepletenie',fetcher=fetch,browser=true}){
  let phase='discover',pack,server,chromiumBrowser,generated=false;
  const readOnly=async(url,options={})=>{
@@ -68,6 +97,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
    if(owner.type==='game'&&p.slug===slug)matches.push(owner);
   }
   check(matches.length===1,'TARGET_GAME');
+  phase='catalog';const catalog=await rehearseCatalog({token,root,registry,fetcher:readOnly,found});
   const owner=matches[0];
   phase='scope';
   const formats=await tab(owner.passportId,"'Распространение'!A1:H100");
@@ -179,7 +209,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
     }finally{await page.close();}
    }
   }
-  return {games:1,materials:pack.files,pdf:4,archive:1,cover:1,features:g.features.length,printBlocks:g.printBlocks.length,licenses:g.licenses.length,archiveVerified:true,viewports,bytes:pack.bytes};
+  return {games:1,materials:pack.files,pdf:4,archive:1,cover:1,features:g.features.length,printBlocks:g.printBlocks.length,licenses:g.licenses.length,archiveVerified:true,viewports,bytes:pack.bytes,...catalog};
  }catch(e){const message=typeof e.message==='string'&&/^[A-Z_]{3,60}$/.test(e.message)?e.message:'VALIDATION_FAILED';throw Error(phase+': '+message);}
  finally{await chromiumBrowser?.close();server?.kill();if(pack)await rm(pack.dir,{recursive:true,force:true});if(generated)for(const path of ['src/generated','public/cms-assets','dist'])await rm(path,{recursive:true,force:true});}
 }
