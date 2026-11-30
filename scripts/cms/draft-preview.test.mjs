@@ -20,3 +20,5 @@ test('draft overlay enables only target passport and never online or gallery',()
  assert.deepEqual(overlayRows(input,'passport',scope).slice(1).map(r=>r[2]),[true,false,false,true]);
  assert.equal(overlayRows(input,'otherPassport',scope)[1][2],false);
 });
+
+test('draft metadata only enables current scoped revisions without mutating live values',()=>{const input=[['header'],['file','md5:'+'a'.repeat(32),'Description','','',false],['zip','stale','Description','','',false],['other','x','Description','','',true]];const before=JSON.stringify(input);assert.deepEqual(overlayRows(input,'metadata',scope).slice(1).map(r=>r[5]),[true,false,false]);assert.equal(JSON.stringify(input),before);});

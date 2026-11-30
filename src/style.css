@@ -93,3 +93,6 @@ body{background-color:#071F29;background-image:url("data:image/svg+xml,%3Csvg xm
 /* Keep every tab visible on narrow screens and avoid stretching a single gallery image. */
 @media(max-width:600px){.game-detail .game-tabs{flex-wrap:wrap;overflow:visible;gap:4px}.game-detail .game-tabs button{flex:1 1 auto;padding:8px 10px;white-space:normal;text-align:center}}
 @media(min-width:601px){.game-gallery .material-grid:has(>.material-item:only-child){grid-template-columns:minmax(0,440px)}}
+
+/* v0.14.13 editorial layout */
+.editorial-prose{max-width:76ch}.editorial-prose p{white-space:pre-line;line-height:1.75}.editorial-prose h2:not(:first-child){margin-top:30px}.editorial-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.button.secondary-button{background:#103540;color:var(--cream);border:1px solid #47727b}.distribution .button{border:0;font:inherit;font-weight:700;cursor:pointer}.distribution-description{max-width:76ch}.material-archive{border-color:#e69350!important;background:#143d47!important;grid-column:1/-1}.material-archive .material-controls{margin-top:4px}.game-access{color:#ffab73;font-size:.86rem;font-weight:600}.game-detail .detail .facts{gap:8px}.game-detail .detail .facts div{white-space:normal}.editorial-actions .button{margin:0}.game-detail .material-archive{padding:18px}.news-article .editorial-prose p{margin:0 0 1.2em}

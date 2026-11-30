@@ -35,6 +35,7 @@ export function overlayRows(values,kind,scope){
   else if(kind==='licenses')r[6]=r[0]===scope.edition&&r[1]==='pnp'&&scope.licenseIds.has(r[2]);
   else if(kind==='documents')r[6]=scope.licenseIds.has(r[0]);
   else if(kind==='features')r[4]=true;
+  else if(kind==='metadata'){const file=scope.files.get(r[0]);r[5]=!!file&&r[1]===file.revision;}
   else if(kind==='print')r[6]=r[1]===scope.edition&&r[2]==='pnp';
   return r;
  })];
@@ -95,7 +96,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
    let kind;
    if(name==='Паспорт')kind=address.id===owner.passportId?'passport':'otherPassport';
    else if(address.id===owner.passportId)kind=mapKinds[name];
-   else if(address.id===registry)kind={'Материалы':'registry','Правовые документы':'documents'}[name];
+   else if(address.id===registry)kind={'Материалы':'registry','Правовые документы':'documents','Описания материалов':'metadata'}[name];
    if(!kind)return response;
    const data=await response.json();return new Response(JSON.stringify({...data,values:overlayRows(rows(data),kind,scope)}),{headers:{'Content-Type':'application/json'}});
   };
@@ -108,6 +109,9 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
   check(g.features?.length===4&&g.printBlocks?.length===20&&g.licenses?.length===licenseIds.size,'MODEL_CONTENT');
   const assets=await readdir(join(pack.dir,'assets'));
   check(pack.files===6&&assets.length===6&&g.materials?.length===6,'MODEL_FILES');
+  check(g.materials.every(m=>typeof m.description==='string'&&m.description.trim()&&typeof m.order==='number'),'EDITORIAL_METADATA');
+  const pnpMaterials=g.materials.filter(m=>m.formatId==='pnp').sort((a,b)=>a.order-b.order);
+  check(pnpMaterials.length===5&&pnpMaterials[0].materialType==='archive'&&pnpMaterials.every(m=>m.version==='1.0'),'EDITORIAL_ORDER');
   check([...files.keys(),owner.id,owner.passportId,registry,root].every(id=>!raw.includes(id)),'PRIVATE_ID');
   const expected=new Set(g.materials.map(a=>a.path.slice('cms-assets/'.length)));
   check(assets.every(a=>/^[a-f0-9]{64}\.(pdf|zip|webp)$/.test(a)&&expected.has(a)),'ASSET_BOUNDARY');
@@ -165,6 +169,8 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
        const view=page.getByRole('button',{name:'Просмотр',exact:true}).first();
        await view.click();await page.locator('dialog canvas:not([hidden])').waitFor({timeout:30000});await page.keyboard.press('Escape');
        check(await page.locator('.material-item a[download]').count()>=5,'DOWNLOAD_LINKS');
+       check(await page.locator('.material-item').first().getAttribute('class').then(c=>c?.includes('material-archive')),'ARCHIVE_FIRST');
+       check(await page.locator('.material-item a[download]').evaluateAll(links=>links.every(a=>/\.(pdf|zip)$/i.test(a.getAttribute('download')||''))),'DOWNLOAD_NAMES');
       }
      }
      viewports++;
