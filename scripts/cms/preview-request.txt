@@ -1,1 +1,1 @@
-v0.14.12: isolated real CMS acceptance after SEO and accessibility improvements; 75579edd
+v0.14.13: read-only editorial acceptance and current material descriptions; 89b29693
