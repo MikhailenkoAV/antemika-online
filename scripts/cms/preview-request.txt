@@ -1,1 +1,1 @@
-v0.14.11: isolated actual PnP rehearsal, Ubuntu 24.04; 2241c761
+v0.14.12: isolated real CMS acceptance after SEO and accessibility improvements; 75579edd
