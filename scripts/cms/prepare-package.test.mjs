@@ -18,6 +18,10 @@ function mock({approved=true,changed=false}={}){
   const u=new URL(raw);const json=x=>new Response(JSON.stringify(x));
   if(u.hostname==='sheets.googleapis.com'){
    if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
+   const range=decodeURIComponent(u.pathname.split('/values/')[1]??'');
+   if(range==="'Форматы'!A1:B100")return json({values:[['format_id','label'],['pnp','Print & Play']]});
+   if(range==="'Привязки материалов'!A1:E1000")return json({values:[['file_id','owner_id','revision','format_id','material_type']]});
+   if(range!=='Материалы!A1:S')throw Error('Unexpected sheet range: '+range);
    reads++;
    return json({values:[headers,['asset','game','owner','Test','test.txt','Test','Материалы для публикации','',asset.mimeType,asset.size,'md5:'+hash,'md5:'+hash,approved&&!(changed&&reads>1),true,false,1,'approved']]});
   }
