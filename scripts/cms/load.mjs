@@ -2,12 +2,12 @@ import {publicFormats} from './formats.mjs';
 import {discover} from './discover.mjs';
 import {readPassport} from './passport.mjs';
 
-export async function loadOwners({token,root,fetcher=fetch}){
+export async function loadOwners({token,root,dictionary,fetcher=fetch}){
  const found=await discover({token,root,fetcher});
  if(found.errors.length)throw Error('CMS discovery validation failed');
  const owners=[], slugs=new Set();
  for(const owner of found.owners){
-  const passport=await readPassport({token,id:owner.passportId,type:owner.type,fetcher});
+  const passport=await readPassport({token,id:owner.passportId,type:owner.type,dictionary,fetcher});
   if(passport.publish){
    const key=owner.type+':'+passport.slug;
    if(slugs.has(key))throw Error('Duplicate published slug');
