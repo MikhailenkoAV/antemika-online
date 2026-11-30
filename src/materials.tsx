@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import './materials.css';
-export interface Material {path:string;name:string;mimeType:string;view:boolean;download:boolean;category:string;formatId?:string;materialType?:string}
+export interface Material {path:string;name:string;mimeType:string;view:boolean;download:boolean;category:string;formatId?:string;editionId?:string;materialType?:string}
 export const safeMaterial=(m:Material)=>/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|mp3|ogg|wav|mp4|webm|rar)$/.test(m.path)&&typeof m.name==='string'&&(m.view===true||m.download===true);
 const url=(m:Material)=>import.meta.env.BASE_URL+m.path;
 const image=(m:Material)=>['image/png','image/jpeg','image/webp'].includes(m.mimeType);
