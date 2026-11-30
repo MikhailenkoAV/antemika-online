@@ -1,1 +1,1 @@
-Read-only validation of pinned development revision 2ab7c945
+2026-11-30: v0.14.11 verify live CMS after registry and binding refresh; read-only pinned baseline 2ab7c945
