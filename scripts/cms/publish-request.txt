@@ -1,1 +1,1 @@
-v0.15.4 — publisher-first titles and domain-ready build — unchanged approved release
+v0.15.5 — custom domain antemika-games.ru — unchanged approved release
