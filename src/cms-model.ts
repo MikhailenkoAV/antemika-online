@@ -1,6 +1,6 @@
 import type {Material} from './materials';
-import type {Game} from './catalog';
-export interface CmsGame {type:'game';slug:string;title:string;summary:string;status:string;homepage:boolean;description?:string;genre?:string;players?:string;age?:string;duration?:string;materials?:Material[]}
+import type {Game,DistributionFormat} from './catalog';
+export interface CmsGame {type:'game';slug:string;title:string;summary:string;status:string;homepage:boolean;description?:string;genre?:string;players?:string;age?:string;duration?:string;materials?:Material[];formats?:DistributionFormat[];editionVersion?:string}
 export interface CmsNews {type:'news';slug:string;title:string;summary:string;homepage:boolean;date:string;category:string;body:string;related_game?:string;materials?:Material[]}
 export interface CmsModel {schemaVersion:1;games:CmsGame[];news:CmsNews[]}
 export function adaptCms(model:CmsModel):{games:Game[];news:CmsNews[]} {
@@ -12,5 +12,5 @@ export function adaptCms(model:CmsModel):{games:Game[];news:CmsNews[]} {
    slugs.add(entry.slug);
   }
  }
- return {games:model.games.map(g=>({slug:g.slug,name:g.title,desc:g.summary,status:g.status,kind:g.genre||'',symbol:'◇',description:g.description,players:g.players,age:g.age,duration:g.duration,homepage:g.homepage,materials:g.materials})),news:[...model.news].sort((a,b)=>b.date.localeCompare(a.date))};
+ return {games:model.games.map(g=>({slug:g.slug,name:g.title,desc:g.summary,status:g.status,kind:g.genre||'',symbol:'◇',description:g.description,players:g.players,age:g.age,duration:g.duration,homepage:g.homepage,materials:g.materials,formats:g.formats,editionVersion:g.editionVersion})),news:[...model.news].sort((a,b)=>b.date.localeCompare(a.date))};
 }
