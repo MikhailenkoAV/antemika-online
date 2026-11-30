@@ -18,7 +18,7 @@ try{
  const url='http://127.0.0.1:4173/antemika-online/games/viewer-test/';
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch();
- for(const viewport of [{width:1280,height:800},{width:375,height:812}]){
+ for(const viewport of [{width:1280,height:800},{width:768,height:1024},{width:375,height:812}]){
   const page=await browser.newPage({viewport});
   await page.goto(url);
   await page.getByRole('heading',{name:'Print & Play',exact:true}).waitFor();await page.getByText('PnP fixture',{exact:true}).waitFor();assert.equal(await page.locator('.distribution .material-item').filter({hasText:'Download only'}).count(),1);await page.goto('http://127.0.0.1:4173/antemika-online/games/');await page.locator('.format-labels').getByText('Print & Play',{exact:true}).waitFor();await page.goto(url);
@@ -35,6 +35,6 @@ try{
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.locator('.material-item').filter({hasText:'PDF test'}).getByRole('button',{name:'Просмотр'}).click();await page.locator('dialog canvas:not([hidden])').waitFor();await page.getByText('Текст страницы',{exact:true}).click();await page.getByText('PDF fixture',{exact:true}).waitFor();await page.keyboard.press('Escape');for(const route of ['', 'games/', 'news/', 'about/', 'online/', 'legal/']){await page.goto('http://127.0.0.1:4173/antemika-online/'+route);await page.locator('main h1').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}await page.close();
+  await page.locator('.material-item').filter({hasText:'PDF test'}).getByRole('button',{name:'Просмотр'}).click();await page.locator('dialog canvas:not([hidden])').waitFor();await page.getByText('Текст страницы',{exact:true}).click();await page.getByText('PDF fixture',{exact:true}).waitFor();await page.keyboard.press('Escape');for(const route of ['', 'games/', 'news/', 'about/', 'online/', 'legal/']){await page.goto('http://127.0.0.1:4173/antemika-online/'+route);await page.locator('main h1').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}await page.goto(url);await page.evaluate(()=>document.fonts.ready);await mkdir('test-artifacts',{recursive:true});await page.screenshot({path:'test-artifacts/game-'+viewport.width+'.png',fullPage:true,animations:'disabled'});await page.goto('http://127.0.0.1:4173/antemika-online/games/');await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:'test-artifacts/catalog-'+viewport.width+'.png',fullPage:true,animations:'disabled'});await page.close();
  }
 }finally{await browser?.close();server.kill();}
