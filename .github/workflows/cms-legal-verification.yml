@@ -1,0 +1,28 @@
+name: CMS Legal Verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/cms/legal-verification-request.txt']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+      - name: Compare PDF bytes
+        env:
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          node --input-type=module -e 'import {verifyLegalArchive} from "./scripts/cms/verify-legal-archive.mjs"; console.log(await verifyLegalArchive({token:process.env.CMS_ACCESS_TOKEN,originalId:"1O_HIXvhQrw6AIFxMnJ9z3a3gIMk4F8Al",archiveId:"1cT1HbPVPxNZCsPNpdqpD2vKPc-p2KDPG"}));'
