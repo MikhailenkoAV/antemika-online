@@ -1,1 +1,1 @@
-Request 0007 — distribution format regression
+Request 0008 — complete distribution CMS regression
