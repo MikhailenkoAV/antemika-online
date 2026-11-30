@@ -1,1 +1,1 @@
-v0.14.13: read-only editorial acceptance and current material descriptions; 89b29693
+v0.14.14: read-only lifecycle acceptance and final distribution validation; e62b29e1
