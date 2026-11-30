@@ -1,9 +1,10 @@
+import {parseDocuments,parseEditionLicenses,hasLicense} from './licenses.mjs';
 import {loadOwners,publicOwners} from './load.mjs';
 import {selectMaterials} from './select-materials.mjs';
 export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  if(!registry||!/^[A-Za-z0-9_-]+$/.test(registry))throw Error('Invalid registry ID');
- async function readTab(range){
- const response=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+registry+'/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE',{headers:{Authorization:'Bearer '+token}});
+ async function readTab(range,sheetId=registry){
+ const response=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+sheetId+'/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE',{headers:{Authorization:'Bearer '+token}});
  if(!response.ok)throw Error('CMS reference read failed');
  return (await response.json()).values??[];
  }
@@ -12,6 +13,13 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const dictionary=new Map();
  for(const [id,label] of dictionaryRows.slice(1)){if(!id&&!label)continue;if(typeof id!=='string'||!/^[a-z][a-z0-9_]*$/.test(id)||typeof label!=='string'||!label.trim()||dictionary.has(id))throw Error('Invalid dictionary entry');dictionary.set(id,label);}
  const found=await loadOwners({token,root,dictionary,fetcher});
+ const documents=parseDocuments(await readTab("'Правовые документы'!A1:G100"));
+ const legalByOwner=new Map();
+ for(const owner of found.owners){
+ if(owner.type!=='game'||!owner.publish||owner.passport.publish_formats!==true)continue;
+ const notices=parseEditionLicenses(await readTab("'Издания'!A1:G100",owner.passportId),await readTab("'Лицензирование'!A1:G100",owner.passportId),documents,dictionary);
+ legalByOwner.set(owner.id,notices);
+ }
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+registry+'/values/'+encodeURIComponent('Материалы!A1:S')+'?valueRenderOption=UNFORMATTED_VALUE';
  const r=await fetcher(url,{headers:{Authorization:'Bearer '+token}});
  if(!r.ok)throw Error('Registry read failed');
@@ -28,14 +36,22 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  bindings.set(id,{ownerId,revision,formatId,materialType});
  }
  const selected=selectMaterials({...found,registry:approvals}).flatMap(f=>{
- const b=bindings.get(f.id);if(!b)return [f];
+ const b=bindings.get(f.id);if(!b)return f.type==='game'&&f.category==='Материалы для публикации'?[]:[f];
  if(b.ownerId!==f.ownerId||b.revision!==f.revision)return [];
  const owner=found.owners.find(o=>o.id===f.ownerId);
  const format=owner?.passport?.formats?.find(x=>x.id===b.formatId&&x.publish===true);
  if(owner?.passport?.publish_formats!==true||!format||format.availability!=='available')return [];
+ const notices=legalByOwner.get(f.ownerId)??[];
+ const matching=notices.filter(n=>n.formatId===b.formatId&&n.edition.version===owner.passport.edition_version);
+ const editions=new Set(matching.map(n=>n.editionId));
+ if(editions.size!==1||!hasLicense(matching,matching[0]?.editionId,b.formatId))return [];
  return [{...f,formatId:b.formatId,materialType:b.materialType}];
  });
- const entries=publicOwners(found.owners);
+ const entries=publicOwners(found.owners).map(entry=>{
+ if(entry.type!=='game')return entry;
+ const owner=found.owners.find(o=>o.type==='game'&&o.passport.slug===entry.slug);
+ return {...entry,licenses:(legalByOwner.get(owner.id)??[]).filter(n=>n.edition.version===owner.passport.edition_version)};
+ });
  // Material IDs remain internal until verified asset export is implemented.
- return {model:{schemaVersion:1,games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
+ return {model:{schemaVersion:1,legalDocuments:[...documents.values()].filter(d=>d.publish).map(({publish,...d})=>d),games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
 }
