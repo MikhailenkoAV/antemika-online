@@ -1,6 +1,6 @@
 // Private offline preview: no deployment, no upload, no public artifact.
 import {createHash} from 'node:crypto';
-import {mkdtemp,mkdir,cp,rm,readFile,writeFile,readdir,lstat,symlink} from 'node:fs/promises';
+import {mkdtemp,mkdir,rm,readFile,writeFile,readdir,lstat,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -43,6 +43,8 @@ async function browserReview(dist,model,scope,review){
  }finally{await browser?.close();await new Promise(ok=>server.close(ok))}
 }
 export async function buildPrivatePreview({archive,trustedSnapshotDigest,candidateDir,output,requestId,queueRevision,key,source=process.cwd(),now=Date.now()}){
+ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+ check(uuid.test(requestId)&&uuid.test(queueRevision)&&typeof key==='string'&&/^[a-f0-9]{64}$/.test(key),'Invalid preview configuration');
  for(const path of [archive,candidateDir,source])check(!nested(path,output)&&!nested(output,path),'Preview output overlaps source');
  const base=await verifyArchive({archive,trustedDigest:trustedSnapshotDigest});
  const candidate=JSON.parse(await readFile(join(candidateDir,'cms.json'),'utf8')),manifest=JSON.parse(await readFile(join(candidateDir,'manifest.json'),'utf8'));
@@ -51,7 +53,14 @@ export async function buildPrivatePreview({archive,trustedSnapshotDigest,candida
  check(canonical(rebuilt)===canonical(manifest)&&Date.parse(manifest.due)<=now,'Candidate manifest changed or not due');
  const work=await mkdtemp(join(tmpdir(),'antemika-private-preview-'));let created=false;
  try{
-  for(const file of ['src','public','scripts','index.html','package.json','tsconfig.json','vite.config.ts'])await cp(join(source,file),join(work,file),{recursive:true,filter:p=>!/(?:^|\/)(?:generated|cms-assets)(?:\/|$)/.test(relative(source,p).replaceAll('\\','/'))});
+  // Export only committed source. Ignore generated/untracked worktree files and local edits.
+  const sourcePaths=['src','public','scripts','index.html','package.json','tsconfig.json','vite.config.ts'];
+  const tree=spawnSync('git',['ls-tree','-r',manifest.codeSha,'--',...sourcePaths],{cwd:source,encoding:'utf8',maxBuffer:4*1024*1024});
+  check(tree.status===0&&tree.stdout.split('\n').filter(Boolean).every(line=>/^100(?:644|755) blob /.test(line)),'Unsupported committed source entry');
+  const tar=join(work,'source.tar'),exported=spawnSync('git',['archive','--format=tar','--output='+tar,manifest.codeSha,'--',...sourcePaths],{cwd:source,env:env(),stdio:'pipe',timeout:60000});
+  check(exported.status===0,'Committed source export failed');
+  const extracted=spawnSync('tar',['-xf',tar,'-C',work],{env:env(),stdio:'pipe',timeout:60000});check(extracted.status===0,'Source extraction failed');
+  await rm(tar);await rm(join(work,'src/generated'),{recursive:true,force:true});await rm(join(work,'public/cms-assets'),{recursive:true,force:true});
   await symlink(join(source,'node_modules'),join(work,'node_modules'),'dir');
   await mkdir(join(work,'src/generated'),{recursive:true});await writeFile(join(work,'src/generated/cms.json'),JSON.stringify(candidate));
   const names=await readdir(join(candidateDir,'assets'));check(names.length===manifest.assets.length&&manifest.assets.every(p=>names.includes(p.slice(11))),'Unexpected candidate assets');
