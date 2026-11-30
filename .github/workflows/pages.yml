@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'scripts/cms/*-request.txt'
+      - '.github/workflows/cms-legal-verification.yml'
   workflow_dispatch:
 permissions:
   contents: read
