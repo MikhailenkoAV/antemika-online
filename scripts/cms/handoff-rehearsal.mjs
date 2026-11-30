@@ -1,6 +1,7 @@
 // Read-only private handoff. No publication authority, no private artifacts/logs.
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {allowedRoles} from './material-roles.mjs';
 const sha=/^[a-f0-9]{64}$/, idPattern=/^[A-Za-z0-9_-]{1,160}$/, uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const check=(x,code)=>{if(!x)throw Error(code)};
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -26,7 +27,7 @@ export function verifyEnvelope(raw,{key,requestId,now=Date.now()}){
  check(m.schema===1&&['games','news'].includes(m.kind)&&idPattern.test(m.id)&&idPattern.test(m.ownerId)&&m.rights===true&&Array.isArray(m.files)&&m.files.length<=20&&Array.isArray(m.licenses)&&m.licenses.length<=2,'HANDOFF_MANIFEST');
  const cats=m.kind==='games'?['Обложка и логотип','Галерея','Материалы для публикации']:['Обложка','Изображения','Вложения'];
  const seen=new Set();let bytes=0;
- for(const f of m.files){exactKeys(f,['id','name','category','size','md5','sha','mime']);check(idPattern.test(f.id)&&!seen.has(f.id)&&typeof f.name==='string'&&f.name.length>0&&cats.includes(f.category)&&Number.isInteger(f.size)&&f.size>0&&f.size<=25*1024*1024&&/^md5:[a-f0-9]{32}$/.test(f.md5)&&sha.test(f.sha),'HANDOFF_FILE');seen.add(f.id);bytes+=f.size;}
+ for(const f of m.files){exactKeys(f,['id','name','category','size','md5','sha','mime',...(Object.hasOwn(f,'role')?['role']:[])]);check(!Object.hasOwn(f,'role')||allowedRoles(m.kind,m.mode,f).includes(f.role),'HANDOFF_ROLE');check(idPattern.test(f.id)&&!seen.has(f.id)&&typeof f.name==='string'&&f.name.length>0&&cats.includes(f.category)&&Number.isInteger(f.size)&&f.size>0&&f.size<=25*1024*1024&&/^md5:[a-f0-9]{32}$/.test(f.md5)&&sha.test(f.sha),'HANDOFF_FILE');seen.add(f.id);bytes+=f.size;}
  check(bytes<=MAX,'HANDOFF_FILE_SIZE');
  for(const l of m.licenses)check(l&&['ant001-a-v1.0','ant001-c-v1.0'].includes(l.id)&&typeof l.revision==='string'&&sha.test(l.sha),'HANDOFF_LICENSE');
  return h;
