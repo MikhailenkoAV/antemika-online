@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {validateDist} from './validate-dist.mjs';
 import {siteOrigin} from '../seo.mjs';
-export const launchRequest='v0.15.2 — home copy and transparent favicon — unchanged approved release';
+export const launchRequest='v0.15.3 — compact licensing notice — unchanged approved release';
 export const files=[
  ['81bbb57ce1464dbf687c4406226295c0397c54fa0cac03dda96adf8402c8a857.webp',true,false],
  ['f96b569f5c296004f787941e6bf667126b258a26cd697595c009f712d96f15cf.zip',false,true,'archive'],
@@ -37,11 +37,11 @@ async function publicLegal(){const api='https://cloud-api.yandex.net/v1/disk/pub
 async function publicSite(){
  for(let attempt=0;attempt<12;attempt++){
   try{
-   const get=path=>request(siteOrigin+path+'?release=0152-'+attempt);
+   const get=path=>request(siteOrigin+path+'?release=0153-'+attempt);
    for(const path of ['','games/','news/','about/','online/','legal/','games/'+slug+'/','news/'+newsSlug+'/']){const html=await (await get(path)).text();assert.match(html,/<link rel="canonical"/);if(path==='games/'+slug+'/')assert.ok(html.includes('Переплетение'));if(path==='news/'+newsSlug+'/')assert.ok(html.includes('вышло издание 1.0'));}
    const home=await (await get('')).text();assert.ok(home.includes('favicon-48.png'));const icon=Buffer.from(await (await get('favicon-48.png')).arrayBuffer());assert.equal(hash(icon),'0d457124d528bafc0c38da328f379191495c1ae49875b799fae2acb92448b961');const map=await (await get('sitemap.xml')).text();assert.ok(map.includes('games/'+slug+'/')&&map.includes('news/'+newsSlug+'/'));assert.ok(!/pravo-na-oshibku|chudo-na-zakaz|test-news/.test(map));
    for(const [name] of files){const b=Buffer.from(await (await get('cms-assets/'+name)).arrayBuffer());assert.equal(hash(b),name.split('.')[0]);}
-   for(const path of ['games/pravo-na-oshibku/','games/chudo-na-zakaz/']){const response=await fetch(siteOrigin+path+'?release=0152-'+attempt,{signal:AbortSignal.timeout(30000),cache:'no-store'});assert.equal(response.status,404);}
+   for(const path of ['games/pravo-na-oshibku/','games/chudo-na-zakaz/']){const response=await fetch(siteOrigin+path+'?release=0153-'+attempt,{signal:AbortSignal.timeout(30000),cache:'no-store'});assert.equal(response.status,404);}
    await publicLegal();console.log({publicRoutes:8,verifiedAssets:6,privateRoutes:2,legalVerified:true});return;
   }catch(e){if(attempt===11)throw e;await new Promise(r=>setTimeout(r,5000));}
  }
