@@ -1,0 +1,14 @@
+name: Inspect public logo source
+on:
+  push:
+    branches: ['development/v0.14.10']
+    paths: ['.github/workflows/inspect-logo.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          echo "PUBLIC_LOGO_BASE64:$(base64 -w0 public/logo.webp)"
