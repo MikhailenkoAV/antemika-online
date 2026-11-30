@@ -62,3 +62,8 @@ body{background-color:#071F29;background-image:url("data:image/svg+xml,%3Csvg xm
 @keyframes portal-arc{0%,100%{transform:scale(1);opacity:.65}50%{transform:scale(1.035);opacity:1}}
 @media(max-width:600px){.hero:after{width:105%;right:-66%;bottom:-42%;opacity:.45}}
 @media(prefers-reduced-motion:reduce){.hero:after{animation:none!important}}
+
+/* Diagonal portal orientation */
+.hero:after{aspect-ratio:0.72;transform:rotate(45deg);animation:portal-diagonal 7s ease-in-out infinite}
+@keyframes portal-diagonal{0%,100%{transform:rotate(45deg) scale(1);opacity:.65}50%{transform:rotate(45deg) scale(1.035);opacity:1}}
+@media(prefers-reduced-motion:reduce){.hero:after{animation:none!important;transform:rotate(45deg)}}
