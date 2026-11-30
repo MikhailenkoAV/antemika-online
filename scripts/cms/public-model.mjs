@@ -35,6 +35,9 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  if(!id||!ownerId||!revision||!dictionary.has(formatId)||!['rules','cards','player_sheets','boards','reference','components','archive','other'].includes(materialType)||bindings.has(id))throw Error('Invalid material binding');
  bindings.set(id,{ownerId,revision,formatId,materialType,editionId});
  }
+ const metadataRows=await readTab("'Описания материалов'!A1:F1000").catch(()=>null);
+ const metadata=new Map();
+ if(metadataRows){if(metadataRows[0]?.join('|')!=='file_id|revision|description|alt_text|caption|publish')throw Error('Invalid metadata header');for(const [id,revision,description='',altText='',caption='',publish=false] of metadataRows.slice(1)){if(!id&&!revision)continue;if(typeof id!=='string'||typeof revision!=='string'||metadata.has(id)||typeof publish!=='boolean'||![description,altText,caption].every(x=>typeof x==='string'&&x.length<=10000))throw Error('Invalid metadata');metadata.set(id,{revision,description,altText,caption,publish});}}
  const selected=selectMaterials({...found,registry:approvals}).flatMap(f=>{
  const b=bindings.get(f.id);if(!b)return f.type==='game'&&f.category==='Материалы для публикации'?[]:[f];
  if(b.ownerId!==f.ownerId||b.revision!==f.revision)return [];
@@ -47,6 +50,7 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  if(editions.size!==1||!hasLicense(matching,matching[0]?.editionId,b.formatId))return [];
  return [{...f,formatId:b.formatId,materialType:b.materialType,editionId:b.editionId}];
  });
+ const enriched=selected.map(f=>{const m=metadata.get(f.id);return m?.publish===true&&m.revision===f.revision?{...f,description:m.description,altText:m.altText,caption:m.caption}:f;});
  const entries=publicOwners(found.owners).map(entry=>{
  if(entry.type!=='game')return entry;
  const owner=found.owners.find(o=>o.type==='game'&&o.passport.slug===entry.slug);
@@ -55,5 +59,5 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  return {...entry,formats,printBlocks:owner.passport.publish_print_instructions===true?(owner.passport.print??[]).filter(b=>formats.some(f=>f.id===b.formatId&&f.editionId===b.editionId&&f.availability==='available')):[],licenses:licenses.filter(n=>formats.some(f=>f.editionId===n.editionId&&f.id===n.formatId))};
  });
  // Material IDs remain internal until verified asset export is implemented.
- return {model:{schemaVersion:1,legalDocuments:[...documents.values()].filter(d=>d.publish).map(({publish,...d})=>d),games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
+ return {model:{schemaVersion:1,legalDocuments:[...documents.values()].filter(d=>d.publish).map(({publish,...d})=>d),games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected:enriched,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
 }
