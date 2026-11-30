@@ -1,1 +1,3 @@
-import {defineConfig} from 'vite'; export default defineConfig({base:'/antemika-online/'});
+import {defineConfig} from 'vite';
+import {site} from './scripts/site-config.mjs';
+export default defineConfig({base:site.base});

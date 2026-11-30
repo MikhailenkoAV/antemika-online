@@ -1,9 +1,10 @@
 // Static metadata and useful fallback markup for every route, including no-JS crawlers.
-export const siteOrigin='https://mikhailenkoav.github.io/antemika-online/';
+import {site} from './site-config.mjs';
+export const siteOrigin=site.origin;
 const brand='Антемика';
 export const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=s=>String(s??'').trim();
-export const brandedTitle=s=>{const t=clean(s)||brand;return /(?:^|[\s—–|·])Антемика$/iu.test(t)?t:t+' — '+brand};
+export const brandedTitle=s=>{const t=clean(s)||brand;if(/^Антемика$/iu.test(t))return brand;const subject=t.replace(/^Антемика\s*[—–|·:]\s*/iu,'').replace(/\s*[—–|·]\s*Антемика$/iu,'').trim();return subject?brand+' — '+subject:brand};
 const fixed=[
  ['','Независимое издательство настольных игр','Антемика — независимое издательство авторских настольных игр. Авторские игры, новые миры и истории за одним столом.'],
  ['games/','Наши игры','Каталог авторских настольных игр Антемики — от совместного повествования до карточных стратегий.'],
@@ -13,7 +14,7 @@ const fixed=[
  ['legal/','Правовая информация','Условия распространения, лицензии и правовые документы издательства Антемика.']
 ];
 export function routeRecords(games=[],news=[]){
- const result=fixed.map(([route,heading,description])=>({route,heading,title:brandedTitle(heading),description,kind:'website'}));
+ const result=fixed.map(([route,heading,description])=>({route,heading,title:brandedTitle(route===''?'независимое издательство настольных игр':heading),description,kind:'website'}));
  for(const [entries,prefix] of [[games,'games'],[news,'news']]){
   const seen=new Set();
   for(const entry of entries){

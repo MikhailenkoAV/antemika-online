@@ -40,6 +40,15 @@ jobs:
           test ! -e dist/games/test-game/index.html
           test ! -e dist/news/test-news/index.html
           node scripts/cms/validate-dist.mjs
+      - name: Build custom-domain catalog and verify root paths
+        env:
+          ANTEMIKA_SITE: custom
+        run: |
+          npm run build
+          node scripts/cms/validate-dist.mjs
+          grep -F 'https://antemika-games.ru/' dist/sitemap.xml
+          grep -F 'href="/favicon-48.png"' dist/index.html
+          if grep -F '/antemika-online/' dist/index.html; then exit 1; fi
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -47,6 +56,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        site: [github, custom]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,11 +67,12 @@ jobs:
       - name: Browser, accessibility and screenshot checks
         env:
           BROWSER_ENGINE: ${{ matrix.browser }}
+          ANTEMIKA_SITE: ${{ matrix.site }}
         run: node scripts/cms/viewer-browser-test.mjs
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: visual-review-${{ matrix.browser }}
+          name: visual-review-${{ matrix.browser }}-${{ matrix.site }}
           path: test-artifacts/**/*.png
           retention-days: 7
           if-no-files-found: warn
