@@ -52,7 +52,7 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const owner=found.owners.find(o=>o.type==='game'&&o.passport.slug===entry.slug);
  const licenses=legalByOwner.get(owner.id)??[];
  const formats=(entry.formats??[]).filter(f=>f.editionId&&hasLicense(licenses,f.editionId,f.id)).map(f=>({...f,editionVersion:licenses.find(n=>n.editionId===f.editionId)?.edition.version}));
- return {...entry,formats,licenses:licenses.filter(n=>formats.some(f=>f.editionId===n.editionId&&f.id===n.formatId))};
+ return {...entry,formats,printBlocks:owner.passport.publish_print_instructions===true?(owner.passport.print??[]).filter(b=>formats.some(f=>f.id===b.formatId&&f.editionId===b.editionId&&f.availability==='available')):[],licenses:licenses.filter(n=>formats.some(f=>f.editionId===n.editionId&&f.id===n.formatId))};
  });
  // Material IDs remain internal until verified asset export is implemented.
  return {model:{schemaVersion:1,legalDocuments:[...documents.values()].filter(d=>d.publish).map(({publish,...d})=>d),games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
