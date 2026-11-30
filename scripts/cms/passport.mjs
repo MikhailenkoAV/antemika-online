@@ -4,7 +4,7 @@ const common=['schema_version','title','slug','summary','publish','homepage','pu
 const extra={game:['status','description','genre','players','age','duration','online_url','publish_specs','online_enabled'],news:['date','category','body','related_game']};
 export function parsePassport(rows,type){
  if(!extra[type]||!Array.isArray(rows)||JSON.stringify(rows[0]?.slice(0,3))!==JSON.stringify(['Код поля','Параметр','Значение']))throw Error('Invalid passport schema');
- const optional=type==='game'?['edition_version','publish_formats']:[];
+ const optional=type==='game'?['edition_version','publish_formats','subtitle','cover_alt','seo_title','seo_description','publish_features','publish_print_instructions']:[];
  const keys=[...common,...extra[type]], data=Object.create(null);
  for(const row of rows.slice(1)){
   if(!row[0]){if(row.some(v=>v!=null&&v!==''))throw Error('Invalid passport row');continue;}
@@ -22,6 +22,8 @@ export function parsePassport(rows,type){
  }
  if(Object.hasOwn(data,'publish_formats')&&typeof data.publish_formats!=='boolean')throw Error('Invalid format publication flag');
  if(Object.hasOwn(data,'edition_version')&&typeof data.edition_version!=='string')throw Error('Invalid edition version');
+ for(const k of ['publish_features','publish_print_instructions'])if(Object.hasOwn(data,k)&&typeof data[k]!=='boolean')throw Error('Invalid section flag');
+ for(const k of ['subtitle','cover_alt','seo_title','seo_description'])if(Object.hasOwn(data,k)&&typeof data[k]!=='string')throw Error('Invalid text field');
  return data;
 }
 export async function readPassport({token,id,type,dictionary,fetcher=fetch}){
