@@ -32,7 +32,7 @@ export function verifyEnvelope(raw,{key,requestId,now=Date.now()}){
  return h;
 }
 export function normalizeDisplayRows(rows,count){check(Array.isArray(rows)&&rows.length<=count,'PASSPORT_CHANGED');return Array.from({length:count},(_,i)=>Array.from({length:3},(_,j)=>String(rows[i]?.[j]??'')));}
-export async function inspectHandoff({requestId,key,folder,registry,token,fetcher=fetch,now=Date.now()}){
+export async function inspectHandoffContext({requestId,key,folder,registry,token,fetcher=fetch,now=Date.now()}){
  check(uuid.test(requestId)&&idPattern.test(folder)&&idPattern.test(registry)&&typeof token==='string'&&token,'HANDOFF_CONFIG');
  async function get(url,code){const res=await fetcher(url,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(60000)});check(res.ok,code);return res;}
  const drive='https://www.googleapis.com/drive/v3/files';
@@ -65,8 +65,11 @@ export async function inspectHandoff({requestId,key,folder,registry,token,fetche
  }
  const finalRows=await rows(m.id,"'Паспорт'!A1:C"+(h.passportRows+1),'FORMATTED_VALUE');
  check(digest(normalizeDisplayRows(finalRows,h.passportRows))===h.passportDisplayHash,'PASSPORT_CHANGED');
- return {verified:true,files:m.files.length,licenses:m.licenses.length,publication:false};
+ const finalValues=await rows(m.id,"'Паспорт'!A1:C"+(h.passportRows+1),'UNFORMATTED_VALUE');
+ check(JSON.stringify(values)===JSON.stringify(finalValues),'PASSPORT_CHANGED');
+ return {handoff:h,passportRows:values};
 }
+export async function inspectHandoff(options){const {handoff:h}=await inspectHandoffContext(options);return {verified:true,files:h.manifest.files.length,licenses:h.manifest.licenses.length,publication:false};}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{console.log(await inspectHandoff({requestId:process.env.CMS_REQUEST_ID,key:process.env.CMS_HANDOFF_HMAC_KEY,folder:process.env.CMS_HANDOFF_FOLDER_ID,registry:process.env.CMS_REGISTRY_ID,token:process.env.CMS_ACCESS_TOKEN}));}
  catch(e){const code=typeof e.message==='string'&&/^[A-Z_]{3,60}$/.test(e.message)?e.message:'HANDOFF_CHECK_FAILED';console.error(code);process.exitCode=1;}
