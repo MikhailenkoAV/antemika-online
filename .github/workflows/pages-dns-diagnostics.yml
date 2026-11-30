@@ -1,0 +1,46 @@
+name: Pages DNS diagnostics
+on:
+  push:
+    branches: ['development/v0.14.10']
+    paths: ['.github/workflows/pages-dns-diagnostics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: DNS delegation and authoritative responses
+        shell: bash
+        run: |
+          set +e
+          domain=antemika-games.ru
+          for resolver in 1.1.1.1 8.8.8.8 ns1.reg.ru ns2.reg.ru; do
+            echo "=== Resolver: $resolver ==="
+            for rr in A AAAA CAA NS SOA DNSKEY; do
+              dig @"$resolver" "$domain" "$rr" +time=2 +tries=1 +noall +comments +answer +authority
+            done
+            dig @"$resolver" "www.$domain" CNAME +time=2 +tries=1 +noall +comments +answer +authority
+            dig @"$resolver" "www.$domain" AAAA +time=2 +tries=1 +noall +comments +answer +authority
+          done
+          echo "=== DNSSEC delegation ==="
+          dig @1.1.1.1 "$domain" DS +dnssec +time=3 +tries=1 +noall +comments +answer +authority
+          dig @8.8.8.8 "$domain" DS +dnssec +time=3 +tries=1 +noall +comments +answer +authority
+      - name: Pages edge responses
+        shell: bash
+        run: |
+          set +e
+          for ip in 185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153; do
+            for host in antemika-games.ru www.antemika-games.ru; do
+              echo "=== $host at $ip ==="
+              curl -sS -I --connect-timeout 4 --max-time 8 --resolve "$host:80:$ip" "http://$host/" | grep -Ei 'HTTP/|location:|server:'
+              curl -sS -I --connect-timeout 4 --max-time 8 --resolve "$host:443:$ip" "https://$host/" | grep -Ei 'HTTP/|location:|server:'
+            done
+          done
+      - name: Pages settings read-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/MikhailenkoAV/antemika-online/pages --jq '{cname,html_url,status,build_type,https_enforced,https_certificate}' || true
