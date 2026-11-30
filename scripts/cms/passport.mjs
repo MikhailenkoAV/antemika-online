@@ -24,7 +24,7 @@ export function parsePassport(rows,type){
  if(Object.hasOwn(data,'edition_version')&&typeof data.edition_version!=='string')throw Error('Invalid edition version');
  return data;
 }
-export async function readPassport({token,id,type,fetcher=fetch}){
+export async function readPassport({token,id,type,dictionary,fetcher=fetch}){
  if(!token||!id||!/^[A-Za-z0-9_-]+$/.test(id))throw Error('Invalid passport configuration');
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent("'Паспорт'!A1:C100")+'?valueRenderOption=UNFORMATTED_VALUE';
  const r=await fetcher(url,{headers:{Authorization:'Bearer '+token}});
@@ -34,7 +34,7 @@ export async function readPassport({token,id,type,fetcher=fetch}){
  const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent("'Распространение'!A1:G100")+'?valueRenderOption=UNFORMATTED_VALUE';
  const response=await fetcher(endpoint,{headers:{Authorization:'Bearer '+token}});
  if(!response.ok)throw Error('Distribution read failed');
- data.formats=parseFormats((await response.json()).values??[],new Map([['pnp','Print & Play'],['physical','Физическое издание'],['browser','Браузерная игра']]));
+ data.formats=parseFormats((await response.json()).values??[],dictionary??new Map());
  }
  return data;
 }
