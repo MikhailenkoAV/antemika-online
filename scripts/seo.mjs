@@ -1,5 +1,6 @@
 // Static metadata and useful fallback markup for every route, including no-JS crawlers.
 import {site} from './site-config.mjs';
+import {editorial,resolveEditorialSettings} from './editorial-settings.mjs';
 export const siteOrigin=site.origin;
 const brand='Антемика';
 export const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,8 +14,9 @@ const fixed=[
  ['online/','ANTEMIKA ONLINE','Будущая браузерная платформа Антемики для совместной игры с друзьями.'],
  ['legal/','Правовая информация','Условия распространения, лицензии и правовые документы издательства Антемика.']
 ];
-export function routeRecords(games=[],news=[]){
- const result=fixed.map(([route,heading,description])=>({route,heading,title:brandedTitle(route===''?'независимое издательство настольных игр':heading),description,kind:'website'}));
+export function routeRecords(games=[],news=[],settings=editorial){
+ const copy=resolveEditorialSettings(settings);
+ const result=fixed.map(([route,heading,description])=>({route,heading:route===''?copy.homeHeading:heading,title:brandedTitle(route===''?copy.homeTitle:heading),description:route===''?copy.homeDescription:description,kind:'website'}));
  for(const [entries,prefix] of [[games,'games'],[news,'news']]){
   const seen=new Set();
   for(const entry of entries){

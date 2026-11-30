@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaults,resolveEditorialSettings} from '../editorial-settings.mjs';
+import {routeRecords,renderRoute,siteOrigin} from '../seo.mjs';
+const template='<html><head><title>Антемика</title></head><body><div id="root"></div></body></html>';
+test('default editorial settings preserve original home title and copy',()=>{const r=routeRecords([],[],defaults)[0];assert.equal(r.heading,defaults.homeHeading);assert.equal(r.title,'Антемика — независимое издательство настольных игр');assert.equal(r.description,defaults.homeDescription);});
+test('editorial preview uses same approved copy for title, description and fallback',()=>{const changed={...defaults,homeHeading:'Новые игры',homeTitle:'Наш каталог',homeDescription:'Описание & новости'};const a=routeRecords([],[],changed),b=routeRecords([],[],defaults);assert.deepEqual(a.slice(1),b.slice(1));assert.equal(a[0].title,'Антемика — Наш каталог');const html=renderRoute(template,a[0]);assert.ok(html.includes('<h1>Новые игры</h1>'));assert.ok(html.includes('Описание &amp; новости'));assert.ok(html.includes('href="'+siteOrigin+'"'));});
+test('invalid editorial settings fail closed',()=>{for(const x of [{...defaults,publish:true},{...defaults,homeTitle:'<script>'},{...defaults,homeHeading:'x'.repeat(101)},{...defaults,homeDescription:'x\nx'},{...defaults,vkUrl:'https://vk.ru.evil.example/a'},{...defaults,vkUrl:'javascript:alert(1)'},{...defaults,homeHeading:''},null])assert.throws(()=>resolveEditorialSettings(x));const x={...defaults};delete x.homeTitle;assert.throws(()=>resolveEditorialSettings(x));});
+test('editorial normalization is bounded and deterministic',()=>{const x=resolveEditorialSettings({...defaults,homeHeading:'  Новые игры  '});assert.equal(x.homeHeading,'Новые игры');assert.equal(Object.isFrozen(x),true);assert.equal(x.vkUrl,defaults.vkUrl);});

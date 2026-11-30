@@ -49,6 +49,15 @@ jobs:
           grep -F 'https://antemika-games.ru/' dist/sitemap.xml
           grep -F 'href="/favicon-48.png"' dist/index.html
           if grep -F '/antemika-online/' dist/index.html; then exit 1; fi
+      - name: Verify editorial settings preview build
+        env:
+          ANTEMIKA_EDITORIAL_PREVIEW_JSON: '{"homeHeading":"Тестовый заголовок издательства","homeTagline":"Тестовый подзаголовок","homeTitle":"Тестовый заголовок вкладки","homeDescription":"Тестовое описание для поиска","onlineTeaser":"Тестовый онлайн","footerText":"Тестовая подпись","vkUrl":"https://vk.ru/test-antemika"}'
+        run: |
+          npm run build
+          node scripts/cms/validate-dist.mjs
+          grep -F '<title>Антемика — Тестовый заголовок вкладки</title>' dist/index.html
+          grep -F '<h1>Тестовый заголовок издательства</h1>' dist/index.html
+          grep -F 'Тестовое описание для поиска' dist/index.html
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
