@@ -21,7 +21,7 @@ export async function loadOwners({token,root,dictionary,fetcher=fetch}){
 export function publicOwners(owners){
  return owners.filter(o=>o.publish===true&&o.passport.publish===true).map(({type,passport:p})=>{
   const base={type,slug:p.slug,title:p.title,summary:p.summary,homepage:p.homepage===true};
-  if(type==='game')return {...base,status:p.status,description:p.description||'',subtitle:p.subtitle||'',coverAlt:p.cover_alt||'',seoTitle:p.seo_title||'',seoDescription:p.seo_description||'',formats:publicFormats(p),...(p.publish_specs===true?{genre:p.genre,players:p.players,age:p.age,duration:p.duration,editionVersion:p.edition_version||''}:{} )};
+  if(type==='game')return {...base,status:p.status,description:p.description||'',features:p.publish_features===true?p.features:undefined,subtitle:p.subtitle||'',coverAlt:p.cover_alt||'',seoTitle:p.seo_title||'',seoDescription:p.seo_description||'',formats:publicFormats(p),...(p.publish_specs===true?{genre:p.genre,players:p.players,age:p.age,duration:p.duration,editionVersion:p.edition_version||''}:{} )};
   return {...base,date:p.date,category:p.category,body:p.body,related_game:p.related_game||''};
  });
 }
