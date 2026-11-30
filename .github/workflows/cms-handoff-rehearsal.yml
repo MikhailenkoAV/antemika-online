@@ -1,0 +1,41 @@
+name: CMS private handoff rehearsal
+run-name: CMS private rehearsal ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Random private rehearsal request identifier (no content)
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/development/v0.14.10'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --test scripts/cms/handoff-rehearsal.test.mjs
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/spreadsheets.readonly
+          create_credentials_file: false
+      - name: Verify private handoff, no writes or publication
+        env:
+          CMS_REQUEST_ID: ${{ inputs.request_id }}
+          CMS_HANDOFF_HMAC_KEY: ${{ secrets.CMS_HANDOFF_HMAC_KEY }}
+          CMS_HANDOFF_FOLDER_ID: ${{ secrets.CMS_HANDOFF_FOLDER_ID }}
+          CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node scripts/cms/handoff-rehearsal.mjs
