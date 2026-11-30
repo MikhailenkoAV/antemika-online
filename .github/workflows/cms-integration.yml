@@ -8,6 +8,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -16,10 +17,12 @@ jobs:
       - run: npm install
       - name: Dependency audit (production and development)
         run: |
-          npm audit --json || true
-          npm audit --omit=dev --json || true
+          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=high
       - run: node --test scripts/cms/*.test.mjs
       - run: npm run build
+      - name: Rehearse restoring a known build
+        run: node scripts/cms/rollback-test.mjs
       - name: Build with synthetic CMS data
         run: |
           mkdir -p src/generated
@@ -34,15 +37,28 @@ jobs:
           npm run build
           test -f dist/games/index.html
           test ! -e dist/games/test-game/index.html
-      - name: Material viewer browser checks
-        run: |
-          npm install --no-save @playwright/test@1.56.1
-          npx playwright install --with-deps chromium
-          node scripts/cms/viewer-browser-test.mjs
-
-      - uses: actions/upload-artifact@v5
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          name: distribution-visual-review
-          path: test-artifacts/*.png
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.56.1 axe-core@4.10.3
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser, accessibility and screenshot checks
+        env:
+          BROWSER_ENGINE: ${{ matrix.browser }}
+        run: node scripts/cms/viewer-browser-test.mjs
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: visual-review-${{ matrix.browser }}
+          path: test-artifacts/**/*.png
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: warn
