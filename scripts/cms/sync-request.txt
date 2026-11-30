@@ -1,1 +1,1 @@
-Request 0005 — run passport regression tests
+2026-11-30: reconcile PnP materials without publication
