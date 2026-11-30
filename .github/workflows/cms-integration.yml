@@ -69,6 +69,11 @@ jobs:
           BROWSER_ENGINE: ${{ matrix.browser }}
           ANTEMIKA_SITE: ${{ matrix.site }}
         run: node scripts/cms/viewer-browser-test.mjs
+      - name: Consent and analytics events (mocked counter)
+        if: matrix.browser == 'chromium' && matrix.site == 'custom'
+        env:
+          ANTEMIKA_SITE: custom
+        run: node scripts/cms/analytics-browser-test.mjs
       - uses: actions/upload-artifact@v5
         if: always()
         with:
