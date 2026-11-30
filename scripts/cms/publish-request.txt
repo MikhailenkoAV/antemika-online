@@ -1,1 +1,1 @@
-Request 0002 — complete package regression and dry run
+v0.15.0 — owner-authorized manual launch — Perepletenie 1.0 and first news
