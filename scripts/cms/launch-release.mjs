@@ -38,7 +38,7 @@ async function publicSite(){
  for(let attempt=0;attempt<12;attempt++){
   try{
    const get=path=>request(siteOrigin+path+'?release=0150-'+attempt);
-   for(const path of ['','games/','news/','about/','online/','legal/','games/'+slug+'/','news/'+newsSlug+'/']){const html=await (await get(path)).text();assert.match(html,/<link rel="canonical"/);if(path==='games/'+slug+'/')assert.ok(html.includes('Переплетение'));if(path==='news/'+newsSlug+'/')assert.ok(html.includes('изданием 1.0'));}
+   for(const path of ['','games/','news/','about/','online/','legal/','games/'+slug+'/','news/'+newsSlug+'/']){const html=await (await get(path)).text();assert.match(html,/<link rel="canonical"/);if(path==='games/'+slug+'/')assert.ok(html.includes('Переплетение'));if(path==='news/'+newsSlug+'/')assert.ok(html.includes('вышло издание 1.0'));}
    const map=await (await get('sitemap.xml')).text();assert.ok(map.includes('games/'+slug+'/')&&map.includes('news/'+newsSlug+'/'));assert.ok(!/pravo-na-oshibku|chudo-na-zakaz|test-news/.test(map));
    for(const [name] of files){const b=Buffer.from(await (await get('cms-assets/'+name)).arrayBuffer());assert.equal(hash(b),name.split('.')[0]);}
    for(const path of ['games/pravo-na-oshibku/','games/chudo-na-zakaz/']){const response=await fetch(siteOrigin+path+'?release=0150-'+attempt,{signal:AbortSignal.timeout(30000),cache:'no-store'});assert.equal(response.status,404);}
