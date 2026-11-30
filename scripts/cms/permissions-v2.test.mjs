@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {permissionHeaders,joinPermissions,validateCovers} from './permissions-v2.mjs';
+const file={id:'a',ownerId:'g',category:'Обложка и логотип',revision:'md5:1',mimeType:'image/png',name:'cover'};
+const row=['a','g',file.category,file.revision,true,true,false,'Cover',1,'Основная обложка'];
+test('explicit approval matches exact revision',()=>{assert.equal(joinPermissions([file],[permissionHeaders,row]).length,1);assert.equal(joinPermissions([{...file,revision:'md5:2'}],[permissionHeaders,row]).length,0)});
+test('owner and category changes revoke approval',()=>{for(const patch of [{ownerId:'other'},{category:'Галерея'}])assert.equal(joinPermissions([{...file,...patch}],[permissionHeaders,row]).length,0)});
+test('default deny and explicit revocation',()=>{assert.deepEqual(joinPermissions([file],[permissionHeaders]),[]);const r=[...row];r[4]=false;assert.deepEqual(joinPermissions([file],[permissionHeaders,r]),[])});
+test('duplicate permissions and covers fail closed',()=>{assert.throws(()=>joinPermissions([file],[permissionHeaders,row,row]));const selected=joinPermissions([file],[permissionHeaders,row]);assert.throws(()=>validateCovers([...selected,...selected]));assert.equal(validateCovers(selected).length,1)});
+test('main cover must be viewable image',()=>{assert.throws(()=>joinPermissions([{...file,mimeType:'application/pdf'}],[permissionHeaders,row]))});
