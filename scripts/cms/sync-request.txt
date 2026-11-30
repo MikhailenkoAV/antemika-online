@@ -1,1 +1,1 @@
-2026-11-30: v0.14.11 refresh registry after replacement of PnP files; no publication
+v0.15.0 — synchronize exactly six approved release assets before launch
