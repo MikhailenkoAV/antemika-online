@@ -30,6 +30,7 @@ jobs:
           npm run build
           test -f dist/games/test-game/index.html
           test -f dist/news/test-news/index.html
+          node scripts/cms/validate-dist.mjs
           test ! -e dist/games/pravo-na-oshibku/index.html
       - name: Build empty CMS catalog
         run: |
@@ -37,6 +38,8 @@ jobs:
           npm run build
           test -f dist/games/index.html
           test ! -e dist/games/test-game/index.html
+          test ! -e dist/news/test-news/index.html
+          node scripts/cms/validate-dist.mjs
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

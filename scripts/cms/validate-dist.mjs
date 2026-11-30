@@ -1,0 +1,41 @@
+// Check the built CMS package, not merely the staging model. No network or writes.
+import {readFile,readdir,lstat} from 'node:fs/promises';
+import {join,relative} from 'node:path';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {routeRecords,sitemap} from '../seo.mjs';
+export async function validateDist({model,dir='dist'}){
+ if(model?.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw Error('Invalid staged model');
+ const routes=routeRecords(model.games,model.news),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
+ const expectedAssets=new Set();
+ for(const entry of [...model.games,...model.news])for(const asset of entry.materials??[]){
+  if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(asset.path)||typeof asset.view!=='boolean'||typeof asset.download!=='boolean'||(!asset.view&&!asset.download))throw Error('Invalid public asset');
+  if(/\.(zip|rar)$/.test(asset.path)&&(asset.view||!asset.download))throw Error('Invalid archive access');
+  expectedAssets.add(asset.path);
+ }
+ const actualRoutes=new Set(),actualAssets=new Set();
+ async function walk(path){
+  for(const entry of await readdir(path,{withFileTypes:true})){
+   const full=join(path,entry.name),rel=relative(dir,full).split('\\').join('/');
+   if(entry.isSymbolicLink()||!entry.isDirectory()&&!entry.isFile())throw Error('Unexpected package entry');
+   if(/(^|\/)(?:\.git|src|scripts|\.env[^/]*|node_modules)(\/|$)/.test(rel))throw Error('Private directory or file in package');
+   if(entry.isDirectory()){await walk(full);continue;}
+   if(rel.endsWith('.html'))actualRoutes.add(rel);
+   if(rel.startsWith('cms-assets/')){
+    if(!expectedAssets.has(rel))throw Error('Unapproved asset in package');
+    const digest=createHash('sha256').update(await readFile(full)).digest('hex');
+    if(digest!==entry.name.split('.')[0])throw Error('Public asset checksum mismatch');
+    actualAssets.add(rel);
+   }
+  }
+ }
+ if(!(await lstat(dir)).isDirectory())throw Error('Invalid distribution directory');
+ await walk(dir);
+ if(actualRoutes.size!==expectedRoutes.size||[...expectedRoutes].some(r=>!actualRoutes.has(r)))throw Error('Unexpected or missing page route');
+ if(actualAssets.size!==expectedAssets.size||[...expectedAssets].some(r=>!actualAssets.has(r)))throw Error('Missing public asset');
+ if(await readFile(join(dir,'sitemap.xml'),'utf8')!==sitemap(routes))throw Error('Invalid sitemap');
+ return {routes:actualRoutes.size,assets:actualAssets.size};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const model=JSON.parse(await readFile('src/generated/cms.json','utf8'));console.log(await validateDist({model}));
+}

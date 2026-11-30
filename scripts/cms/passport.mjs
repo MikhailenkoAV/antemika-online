@@ -20,6 +20,8 @@ export function parsePassport(rows,type){
  if(data.publish){
   for(const k of ['title','slug','summary',...(type==='game'?['status']:['date','category','body'])])if(typeof data[k]!=='string'||!data[k].trim())throw Error('Missing published field');
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.slug))throw Error('Invalid slug');
+  if(type==='news'&&(!/^\d{4}-\d{2}-\d{2}$/.test(data.date)||!Number.isFinite(Date.parse(data.date))||new Date(data.date).toISOString().slice(0,10)!==data.date))throw Error('Invalid news date');
+  if(type==='news'&&data.related_game&&!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.related_game))throw Error('Invalid related game');
  }
  if(Object.hasOwn(data,'publish_formats')&&typeof data.publish_formats!=='boolean')throw Error('Invalid format publication flag');
  if(Object.hasOwn(data,'edition_version')&&typeof data.edition_version!=='string')throw Error('Invalid edition version');

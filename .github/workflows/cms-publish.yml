@@ -16,7 +16,7 @@ concurrency:
 jobs:
   prepare:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.CMS_LIVE == 'true')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -40,12 +40,8 @@ jobs:
           CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
         run: node scripts/cms/stage.mjs
       - run: npm run build
-      - name: Check package boundaries
-        run: |
-          test -f dist/index.html
-          test ! -e dist/src
-          test ! -e dist/.git
-          test ! -e dist/scripts
+      - name: Check exact public routes and asset digests
+        run: node scripts/cms/validate-dist.mjs
       - uses: actions/configure-pages@v5
         if: vars.CMS_LIVE == 'true'
       - uses: actions/upload-pages-artifact@v3

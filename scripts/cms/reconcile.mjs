@@ -12,7 +12,7 @@ export function reconcile(previous, discovered) {
   const prior=old.get(item.id);
   const same=!!prior && !!item.revision && prior.revision===item.revision && prior.ownerId===item.ownerId && prior.category===item.category;
   const approved=same && prior.approvedRevision===item.revision;
-  result.push({...item,displayName:prior?.displayName??item.name,order:prior?.order??null,approvedRevision:approved?prior.approvedRevision:null,publish:approved&&prior.publish===true,view:approved&&prior.view===true,download:approved&&prior.download===true,status:approved?'approved':prior&&!same?'changed':'pending'});
+  result.push({...item,displayName:prior?.displayName??item.name,order:prior?.order??null,approvedRevision:approved?prior.approvedRevision:null,publish:approved&&prior.publish===true,view:approved&&prior.view===true,download:approved&&prior.download===true,status:approved?'approved':prior&&(!same||prior.status==='changed'||prior.status==='missing')?'changed':'pending'});
  }
  for(const prior of old.values()) if(!incoming.has(prior.id)) result.push({...prior,approvedRevision:null,publish:false,view:false,download:false,status:'missing'});
  return result;

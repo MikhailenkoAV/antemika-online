@@ -1,6 +1,7 @@
 // Read-only acceptance rehearsal. Never writes to Google or publishes artifacts.
 import {discover} from './discover.mjs';
 import {preparePackage} from './prepare-package.mjs';
+import {validateDist} from './validate-dist.mjs';
 import {readFile,readdir,rm,mkdir,cp,access} from 'node:fs/promises';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -146,6 +147,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
    const build=spawnSync('npm',['run','build'],{env:safeEnv(),stdio:'pipe',timeout:120000});
    check(build.status===0,'DRAFT_BUILD');
    await access('dist/games/'+slug+'/index.html');
+   const boundary=await validateDist({model});check(boundary.assets===6&&boundary.routes===8,'DIST_BOUNDARY');
    phase='browser';
    const {chromium}=await import('playwright');
    server=spawn('npx',['vite','preview','--host','127.0.0.1','--port','4173','--strictPort'],{env:safeEnv(),stdio:'ignore'});

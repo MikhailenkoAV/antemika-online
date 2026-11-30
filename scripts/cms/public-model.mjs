@@ -50,6 +50,7 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  if(editions.size!==1||!hasLicense(matching,matching[0]?.editionId,b.formatId))return [];
  return [{...f,formatId:b.formatId,materialType:b.materialType,editionId:b.editionId}];
  });
+ const coverOwners=new Set();for(const f of selected.filter(f=>['Обложка и логотип','Обложка'].includes(f.category)&&f.view&&['image/png','image/jpeg','image/webp'].includes(f.mimeType))){if(coverOwners.has(f.ownerId))throw Error('Multiple approved covers for one owner');coverOwners.add(f.ownerId);}
  const enriched=selected.map(f=>{const m=metadata.get(f.id);return m?.publish===true&&m.revision===f.revision?{...f,description:m.description,altText:m.altText,caption:m.caption}:f;});
  const entries=publicOwners(found.owners).map(entry=>{
  if(entry.type!=='game')return entry;

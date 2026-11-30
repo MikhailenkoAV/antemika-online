@@ -20,8 +20,8 @@ export async function syncRegistry({token,root,registry,fetcher=fetch,write=fals
  const next=reconcile(previous,found.materials).map(item=>{
   const prior=priorById.get(item.id);
   if(!prior || item.status==='missing' || !item.revision || prior.revision!==item.revision || prior.ownerId!==item.ownerId || prior.category!==item.category) return item;
-  if(!prior.publish) return revokeMaterial(item);
-  if(prior.approvedRevision!==item.revision) return item;
+  if(!prior.publish) return {...revokeMaterial(item),status:item.status==='changed'?'changed':'pending'};
+  if(prior.approvedRevision!==item.revision) return {...revokeMaterial(item),status:item.status==='changed'?'changed':'pending'};
   return approveMaterial(item,{id:item.id,revision:prior.approvedRevision,publish:prior.publish,view:prior.view,download:prior.download});
  });
  const values=[headers,...next.map(x=>[x.id,x.type,x.ownerId,x.ownerName,x.name,x.displayName,x.category,x.version,x.mimeType,x.size,x.revision,x.approvedRevision,x.publish,x.view,x.download,x.order,x.status,new Date().toISOString(),''].map(v=>v??''))];
