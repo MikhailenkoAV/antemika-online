@@ -11,3 +11,6 @@ test('unpublished document, edition or assignment denies access',()=>{for(const 
 test('invalid hash and incomplete rights rejected',()=>{assert.throws(()=>parseDocuments([documentHeaders,[...doc.slice(0,4),'bad',true,true]]));assert.throws(()=>parse(doc,[...edition.slice(0,5),'',true]))});
 test('invalid dates and exclusions rejected',()=>{assert.throws(()=>parse(doc,edition,[...license.slice(0,3),'2026-02-30',...license.slice(4)]));assert.throws(()=>parse(doc,edition,[...license.slice(0,4),'',...license.slice(5)]))});
 test('archived document remains applicable',()=>{assert.equal(parse([...doc.slice(0,5),false,true]).length,1)});
+
+test('fan policy alone cannot authorize distribution',()=>{const d=['ant001-c-v1.0',...doc.slice(1)];assert.equal(hasLicense(parse(d,edition,[...license.slice(0,2),d[0],...license.slice(3)]),'edition-1','pnp'),false)});
+test('future license is not effective',()=>{assert.equal(parse(doc,edition,[...license.slice(0,3),'2099-01-01',...license.slice(4)]).length,0)});
