@@ -3,9 +3,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 const txt='cms-assets/'+'a'.repeat(64)+'.txt', zip='cms-assets/'+'b'.repeat(64)+'.zip', img='cms-assets/'+'c'.repeat(64)+'.png';
-const materials=[{path:txt,name:'Read only',mimeType:'text/plain',view:true,download:false,category:'Материалы для публикации'},{path:zip,name:'Download only',mimeType:'application/zip',view:false,download:true,category:'Материалы для публикации'},{path:img,name:'Gallery image',mimeType:'image/png',view:true,download:true,category:'Галерея'}];
+const pdf='cms-assets/'+'d'.repeat(64)+'.pdf';
+const materials=[{path:pdf,name:'PDF test',mimeType:'application/pdf',view:true,download:false,category:'Материалы для публикации'},{path:txt,name:'Read only',mimeType:'text/plain',view:true,download:false,category:'Материалы для публикации'},{path:zip,name:'Download only',mimeType:'application/zip',view:false,download:true,category:'Материалы для публикации'},{path:img,name:'Gallery image',mimeType:'image/png',view:true,download:true,category:'Галерея'}];
 await mkdir('src/generated',{recursive:true});await mkdir('public/cms-assets',{recursive:true});
 await writeFile('src/generated/cms.json',JSON.stringify({schemaVersion:1,games:[{type:'game',slug:'viewer-test',title:'Viewer test',summary:'Test',status:'Test',homepage:true,materials}],news:[]}));
+const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];const stream='BT /F1 18 Tf 20 100 Td (PDF fixture) Tj ET';objects.push('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');let pdfData='%PDF-1.4\n';const offsets=[0];for(const [i,obj] of objects.entries()){offsets.push(pdfData.length);pdfData+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'}const xref=pdfData.length;pdfData+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';await writeFile('public/'+pdf,pdfData);
 await writeFile('public/'+txt,'Viewer test content');
 await writeFile('public/'+zip,Buffer.from('504b0506000000000000000000000000000000000000','hex'));
 await writeFile('public/'+img,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=','base64'));
@@ -32,6 +34,6 @@ try{
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.close();
+  await page.locator('.material-item').filter({hasText:'PDF test'}).getByRole('button',{name:'Просмотр'}).click();await page.locator('dialog canvas:not([hidden])').waitFor();await page.getByText('Текст страницы',{exact:true}).click();await page.getByText('PDF fixture',{exact:true}).waitFor();await page.keyboard.press('Escape');for(const route of ['', 'games/', 'news/', 'about/', 'online/', 'legal/']){await page.goto('http://127.0.0.1:4173/antemika-online/'+route);await page.locator('main h1').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}await page.close();
  }
 }finally{await browser?.close();server.kill();}
