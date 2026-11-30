@@ -39,10 +39,10 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const b=bindings.get(f.id);if(!b)return f.type==='game'&&f.category==='Материалы для публикации'?[]:[f];
  if(b.ownerId!==f.ownerId||b.revision!==f.revision)return [];
  const owner=found.owners.find(o=>o.id===f.ownerId);
- const format=owner?.passport?.formats?.find(x=>x.id===b.formatId&&x.publish===true);
+ const format=owner?.passport?.formats?.find(x=>x.id===b.formatId&&x.editionId===b.editionId&&x.publish===true);
  if(owner?.passport?.publish_formats!==true||!format||format.availability!=='available')return [];
  const notices=legalByOwner.get(f.ownerId)??[];
- const matching=notices.filter(n=>n.formatId===b.formatId&&n.editionId===b.editionId&&n.edition.version===owner.passport.edition_version);
+ const matching=notices.filter(n=>n.formatId===b.formatId&&n.editionId===b.editionId);
  const editions=new Set(matching.map(n=>n.editionId));
  if(editions.size!==1||!hasLicense(matching,matching[0]?.editionId,b.formatId))return [];
  return [{...f,formatId:b.formatId,materialType:b.materialType,editionId:b.editionId}];
@@ -50,7 +50,9 @@ export async function buildPublicModel({token,root,registry,fetcher=fetch}){
  const entries=publicOwners(found.owners).map(entry=>{
  if(entry.type!=='game')return entry;
  const owner=found.owners.find(o=>o.type==='game'&&o.passport.slug===entry.slug);
- return {...entry,licenses:(legalByOwner.get(owner.id)??[]).filter(n=>n.edition.version===owner.passport.edition_version)};
+ const licenses=legalByOwner.get(owner.id)??[];
+ const formats=(entry.formats??[]).filter(f=>f.editionId&&hasLicense(licenses,f.editionId,f.id)).map(f=>({...f,editionVersion:licenses.find(n=>n.editionId===f.editionId)?.edition.version}));
+ return {...entry,formats,licenses:licenses.filter(n=>formats.some(f=>f.editionId===n.editionId&&f.id===n.formatId))};
  });
  // Material IDs remain internal until verified asset export is implemented.
  return {model:{schemaVersion:1,legalDocuments:[...documents.values()].filter(d=>d.publish).map(({publish,...d})=>d),games:entries.filter(x=>x.type==='game'),news:entries.filter(x=>x.type==='news')},selected,owners:found.owners.map(o=>({id:o.id,type:o.type,slug:o.passport.slug,publish:o.publish}))};
