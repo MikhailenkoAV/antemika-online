@@ -153,6 +153,10 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
     const page=await chromiumBrowser.newPage({viewport:{width,height:900}});
     try{
      await page.goto(url);await page.locator('main h1').waitFor();
+     check(await page.locator('link[rel=canonical]').count()===1,'CANONICAL');
+     check(await page.locator('meta[name=description]').count()===1,'DESCRIPTION');
+     check(await page.locator('.game-cover').evaluate(async img=>{await img.decode();return img.naturalWidth>0}),'COVER_DECODE');
+     if(width<=600)check(await page.locator('.game-tabs').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'TAB_OVERFLOW');
      for(const tab of ['Печать и сборка','Игровые материалы','Лицензирование']){
       await page.getByRole('tab',{name:tab,exact:true}).click();
       check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'HORIZONTAL_OVERFLOW');
