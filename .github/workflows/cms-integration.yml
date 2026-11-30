@@ -83,6 +83,11 @@ jobs:
         env:
           ANTEMIKA_SITE: custom
         run: node scripts/cms/analytics-browser-test.mjs
+      - name: Private preview full synthetic build (no uploaded candidate)
+        if: matrix.browser == 'chromium' && matrix.site == 'custom'
+        env:
+          ANTEMIKA_SITE: custom
+        run: node scripts/cms/private-preview-smoke.mjs
       - uses: actions/upload-artifact@v5
         if: always()
         with:
