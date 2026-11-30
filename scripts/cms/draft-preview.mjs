@@ -48,13 +48,27 @@ const mapKinds={'Распространение':'formats','Издания':'edi
 const getSheetURL=(id,range)=>'https://sheets.googleapis.com/v4/spreadsheets/'+id+'/values/'+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE';
 async function assertAbsent(path){try{await access(path);}catch(e){if(e.code==='ENOENT')return;throw e;}throw Error('OUTPUT_ALREADY_EXISTS');}
 const safeEnv=()=>Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CMS_')&&!k.includes('GOOGLE')&&!k.includes('TOKEN')));
+// Read-only quota recovery; never retries a write. Injectable delay for regression tests.
+export async function readWithRetry(fetcher,url,options={},delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ const waits=[2000,5000,15000,30000,60000];
+ for(let i=0;;i++){
+  const result=await fetcher(url,options);
+  if(![429,500,502,503,504].includes(result.status)||i===waits.length)return result;
+  const seconds=Number(result.headers?.get('Retry-After')??0);
+  await result.body?.cancel();
+  await delay(Math.max(waits[i],Number.isFinite(seconds)?Math.min(seconds*1000,60000):0));
+ }
+}
+
 // Real unpublished passports: enable only in memory, never export their files.
 async function rehearseCatalog({token,root,registry,fetcher,found}){
  const owners=new Map(found.owners.map(o=>[o.passportId,o]));
- const baseline=await buildPublicModel({token,root,registry,fetcher});
+ const cache=new Map();
+ const snapshot=async(url,options)=>{if(!cache.has(url)){const response=await fetcher(url,options);if(!response.ok)return response;cache.set(url,await response.json());}return new Response(JSON.stringify(cache.get(url)),{headers:{'Content-Type':'application/json'}});};
+ const baseline=await buildPublicModel({token,root,registry,fetcher:snapshot});
  check(baseline.model.games.length===0&&baseline.model.news.length===0&&baseline.selected.length===0,'LIVE_BASELINE');
  const overlay=async(url,options)=>{
-  const response=await fetcher(url,options),address=sheetAddress(url);
+  const response=await snapshot(url,options),address=sheetAddress(url);
   if(!response.ok||!address||tableName(address.range)!=='Паспорт'||!owners.has(address.id))return response;
   const data=await response.json(),owner=owners.get(address.id);
   const values=rows(data).map(row=>{
@@ -71,7 +85,7 @@ async function rehearseCatalog({token,root,registry,fetcher,found}){
  const expectedGames=found.owners.filter(o=>o.type==='game').length,expectedNews=found.owners.filter(o=>o.type==='news').length;
  check(draft.model.games.length===expectedGames&&draft.model.news.length===expectedNews&&draft.selected.length===0,'CATALOG_REHEARSAL');
  check([...draft.model.games,...draft.model.news].every(e=>e.homepage===true),'CATALOG_HOMEPAGE');
- const withdrawn=await buildPublicModel({token,root,registry,fetcher});
+ const withdrawn=await buildPublicModel({token,root,registry,fetcher:snapshot});
  check(withdrawn.model.games.length===0&&withdrawn.model.news.length===0&&withdrawn.selected.length===0,'CATALOG_WITHDRAWAL');
  return {catalogGames:expectedGames,catalogNews:expectedNews,catalogWithdrawn:true};
 }
@@ -81,7 +95,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
  const readOnly=async(url,options={})=>{
   const u=new URL(url);
   check(u.protocol==='https:'&&['sheets.googleapis.com','www.googleapis.com'].includes(u.hostname)&&(!options.method||options.method==='GET'),'NON_READ_REQUEST');
-  return fetcher(url,options);
+  return readWithRetry(fetcher,url,options);
  };
  async function tab(id,range){
   const res=await readOnly(getSheetURL(id,range),{headers:{Authorization:'Bearer '+token}});
@@ -210,7 +224,7 @@ export async function rehearse({token,root,registry,slug='perepletenie',fetcher=
    }
   }
   return {games:1,materials:pack.files,pdf:4,archive:1,cover:1,features:g.features.length,printBlocks:g.printBlocks.length,licenses:g.licenses.length,archiveVerified:true,viewports,bytes:pack.bytes,...catalog};
- }catch(e){const message=typeof e.message==='string'&&/^[A-Z_]{3,60}$/.test(e.message)?e.message:'VALIDATION_FAILED';throw Error(phase+': '+message);}
+ }catch(e){const known={'CMS reference read failed':'REFERENCE_READ_FAILED','Drive discovery failed: 429':'DRIVE_RATE_LIMIT','Registry read failed':'REGISTRY_READ_FAILED','Passport read failed: 429':'PASSPORT_RATE_LIMIT','Content read failed':'CONTENT_READ_FAILED','Distribution read failed':'DISTRIBUTION_READ_FAILED','CMS changed during preparation':'SNAPSHOT_CHANGED','Multiple approved covers for one owner':'MULTIPLE_COVERS','Asset metadata unavailable':'ASSET_METADATA_UNAVAILABLE','Asset download failed':'ASSET_DOWNLOAD_FAILED','Asset changed':'ASSET_CHANGED','Invalid metadata':'INVALID_METADATA','Invalid legal document':'INVALID_LEGAL_DOCUMENT','Invalid news date':'INVALID_NEWS_DATE','Invalid sitemap':'INVALID_SITEMAP','Unexpected or missing page route':'DIST_ROUTE_MISMATCH','Missing public asset':'DIST_ASSET_MISSING','Unapproved asset in package':'DIST_UNAPPROVED_ASSET','Public asset checksum mismatch':'DIST_ASSET_HASH'};const message=known[e.message]??(typeof e.message==='string'&&/^[A-Z_]{3,60}$/.test(e.message)?e.message:'VALIDATION_FAILED');throw Error(phase+': '+message);}
  finally{await chromiumBrowser?.close();server?.kill();if(pack)await rm(pack.dir,{recursive:true,force:true});if(generated)for(const path of ['src/generated','public/cms-assets','dist'])await rm(path,{recursive:true,force:true});}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
