@@ -24,7 +24,7 @@ function mock({approved=true,changed=false}={}){
    if(range==="'Правовые документы'!A1:G100")return json({values:[['license_id','title','revision','url','sha256','current','publish'],['test-license','Test','1.0','https://example.com/test.pdf','a'.repeat(64),true,true]]});
    if(u.pathname.includes('/passport/'))return json({values:[['Код поля','Параметр','Значение'],...Object.entries(passport).map(([k,v])=>[k,k,v])]});
    if(range==="'Форматы'!A1:B100")return json({values:[['format_id','label'],['pnp','Print & Play']]});
-   if(range==="'Привязки материалов'!A1:E1000")return json({values:[['file_id','owner_id','revision','format_id','material_type'],['asset','owner','md5:'+hash,'pnp','rules']]});
+   if(range==="'Привязки материалов'!A1:F1000")return json({values:[['file_id','owner_id','revision','format_id','material_type','edition_id'],['asset','owner','md5:'+hash,'pnp','rules','e1']]});
    if(range!=='Материалы!A1:S')throw Error('Unexpected sheet range: '+range);
    reads++;
    return json({values:[headers,['asset','game','owner','Test','test.txt','Test','Материалы для публикации','',asset.mimeType,asset.size,'md5:'+hash,'md5:'+hash,approved&&!(changed&&reads>1),true,false,1,'approved']]});
