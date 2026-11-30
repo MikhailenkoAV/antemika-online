@@ -1,8 +1,7 @@
 name: CMS integration tests
 on:
   push:
-    branches: [main]
-    paths: ['scripts/cms/integration-request.txt']
+    branches: ['development/v0.14.10']
   workflow_dispatch:
 permissions:
   contents: read
