@@ -27,7 +27,7 @@ export async function preparePackage({token,root,registry,fetcher=fetch}){
    if(!owner||owner.publish!==true)throw Error('Owner unavailable');
    const entry=(owner.type==='game'?final.model.games:final.model.news).find(e=>e.slug===owner.slug);
    if(!entry)throw Error('Owner not in public model');
-   (entry.materials??=[]).push({...asset,category:file.category});
+   (entry.materials??=[]).push({...asset,category:file.category,...(file.formatId?{formatId:file.formatId,materialType:file.materialType}:{})});
   }
   await writeFile(join(dir,'cms.json'),JSON.stringify(final.model));
   return {dir,files:manifest.length,bytes:total};
