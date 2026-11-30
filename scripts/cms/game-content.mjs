@@ -4,7 +4,7 @@ const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,99}$/.test(x);
 export function parseContent(rows,kind){
  const h=schemas[kind];if(!h||JSON.stringify(rows[0])!==JSON.stringify(h))throw Error('Invalid content header');
  const seen=new Set(),out=[];
- for(const row of rows.slice(1)){if(!row.some(x=>x!==''&&x!=null))continue;
+ for(const row of rows.slice(1)){if(!row.some((x,i)=>x!==''&&x!=null&&!(i===h.length-1&&x===false)))continue;
  const [key,...v]=row;const order=row[h.length-2],publish=row[h.length-1];
  if(!id(key)||seen.has(key)||typeof order!=='number'||!Number.isFinite(order)||typeof publish!=='boolean')throw Error('Invalid content row');seen.add(key);
  if(kind==='features'){if(!str(v[0])||!str(v[1]))throw Error('Invalid feature');if(publish)out.push({id:key,title:v[0],description:v[1],order});continue;}
