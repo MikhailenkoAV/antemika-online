@@ -14,9 +14,14 @@ const fixed=[
  ['online/','ANTEMIKA ONLINE','Будущая браузерная платформа Антемики для совместной игры с друзьями.'],
  ['legal/','Правовая информация','Условия распространения, лицензии и правовые документы издательства Антемика.']
 ];
-export function routeRecords(games=[],news=[],settings=editorial){
+export function routeRecords(games=[],news=[],settings=editorial,pages=[]){
  const copy=resolveEditorialSettings(settings);
  const result=fixed.map(([route,heading,description])=>({route,heading:route===''?copy.homeHeading:heading,title:brandedTitle(route===''?copy.homeTitle:heading),description:route===''?copy.homeDescription:description,kind:'website'}));
+ for(const p of pages){
+  const r=result.find(r=>(r.route||'home/')===p.slug+'/');
+  if(!r||!p.title||!p.heading||!p.description)throw Error('Invalid fixed page override');
+  r.title=brandedTitle(p.title);r.heading=p.heading;r.description=p.description;r.body=[...Object.values(p.blocks??{}),p.body??''].filter(Boolean).join('\n\n');
+ }
  for(const [entries,prefix] of [[games,'games'],[news,'news']]){
   const seen=new Set();
   for(const entry of entries){
