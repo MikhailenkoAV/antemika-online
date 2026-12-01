@@ -6,9 +6,9 @@ import {pathToFileURL} from 'node:url';
 import {routeRecords,sitemap} from '../seo.mjs';
 export async function validateDist({model,dir='dist'}){
  if(model?.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw Error('Invalid staged model');
- const routes=routeRecords(model.games,model.news),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
+ const routes=routeRecords(model.games,model.news,undefined,model.pages??[]),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
  const expectedAssets=new Set();
- for(const entry of [...model.games,...model.news])for(const asset of entry.materials??[]){
+ for(const entry of [...model.games,...model.news,...(model.pages??[])])for(const asset of entry.materials??[]){
   if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(asset.path)||typeof asset.view!=='boolean'||typeof asset.download!=='boolean'||(!asset.view&&!asset.download))throw Error('Invalid public asset');
   if(/\.(zip|rar)$/.test(asset.path)&&(asset.view||!asset.download))throw Error('Invalid archive access');
   expectedAssets.add(asset.path);
