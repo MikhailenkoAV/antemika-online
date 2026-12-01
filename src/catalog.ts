@@ -11,3 +11,5 @@ export const games=cms?cms.games:legacyGames;
 export const news=cms?cms.news:[];
 
 export const legalDocuments=model?.legalDocuments??[];
+
+export const pages=model?.pages??[];
