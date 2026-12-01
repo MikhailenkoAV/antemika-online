@@ -6,7 +6,8 @@ export interface PrintBlock {id:string;editionId:string;formatId:string;type:str
 export interface Feature {id:string;title:string;description:string;order:number}
 export interface CmsGame {type:'game';slug:string;title:string;summary:string;status:string;homepage:boolean;description?:string;features?:Feature[];printBlocks?:PrintBlock[];subtitle?:string;coverAlt?:string;seoTitle?:string;seoDescription?:string;genre?:string;players?:string;age?:string;duration?:string;materials?:Material[];formats?:DistributionFormat[];editionVersion?:string;licenses?:LicenseNotice[]}
 export interface CmsNews {type:'news';slug:string;title:string;summary:string;homepage:boolean;date:string;category:string;body:string;related_game?:string;materials?:Material[]}
-export interface CmsModel {schemaVersion:1;games:CmsGame[];news:CmsNews[];legalDocuments?:LegalDocument[]}
+export interface CmsPage {slug:string;title:string;heading:string;description:string;blocks:Record<string,string>;body?:string;materials?:Material[]}
+export interface CmsModel {pages?:CmsPage[];schemaVersion:1;games:CmsGame[];news:CmsNews[];legalDocuments?:LegalDocument[]}
 export function adaptCms(model:CmsModel):{games:Game[];news:CmsNews[]} {
  if(model.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw new Error('Unsupported CMS model');
  for(const entries of [model.games,model.news]){
