@@ -27,6 +27,7 @@ jobs:
       request_id: ${{ steps.transport.outputs.request_id }}
       expires: ${{ steps.transport.outputs.expires }}
       inventory_digest: ${{ steps.transport.outputs.inventory_digest }}
+      receipt_digest: ${{ steps.transport.outputs.receipt_digest }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -131,6 +132,7 @@ jobs:
       - name: Check published files against approved inventory
         env:
           EXPECTED_INVENTORY: ${{ needs.prepare.outputs.inventory_digest }}
+          EXPECTED_RECEIPT: ${{ needs.prepare.outputs.receipt_digest }}
           EXPECTED_REQUEST: ${{ needs.prepare.outputs.request_id }}
           APPROVAL_ID: ${{ inputs.approval_id }}
         run: node scripts/cms/verify-owner-release-public.mjs
