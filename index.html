@@ -1,1 +1,44 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48.png"><meta name="description" content="Антемика — независимое издательство авторских настольных игр"><meta name="theme-color" content="#071F29"><title>Антемика</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48.png"><meta name="description" content="Антемика — независимое издательство авторских настольных игр"><meta name="theme-color" content="#071F29"><title>Антемика</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script>
+<style>
+#analytics-choice{position:fixed;z-index:100;inset:auto 16px 16px;max-width:640px;margin:auto;padding:16px;background:#103540;color:#fce8cb;border:1px solid #47727b;border-radius:12px;box-shadow:0 6px 24px #0005;font:15px/1.5 system-ui,sans-serif}
+#analytics-choice[hidden]{display:none}
+#analytics-choice p{margin:0 0 12px;color:inherit}
+#analytics-choice .analytics-actions{display:flex;gap:12px;flex-wrap:wrap}
+#analytics-choice button,#analytics-settings{font:inherit;color:#fce8cb;background:#103540;border:1px solid #77959e;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:44px}
+#analytics-choice button:focus-visible,#analytics-settings:focus-visible{outline:2px solid #ffab73;outline-offset:3px}
+#analytics-settings-wrap{max-width:1200px;margin:0 auto;padding:0 24px 24px}
+</style>
+<aside id="analytics-choice" hidden aria-labelledby="analytics-title">
+<strong id="analytics-title">Статистика посещений</strong>
+<p>С вашего разрешения Яндекс Метрика будет собирать статистику посещений и переходов по ссылкам с использованием cookie. Отказ не ограничивает доступ к сайту. <a href="https://yandex.ru/support/metrica/ru/general/cookie-usage">Подробнее о cookie Метрики</a>.</p>
+<div class="analytics-actions"><button type="button" id="analytics-allow">Разрешить аналитику</button><button type="button" id="analytics-deny">Отказаться</button></div>
+</aside>
+<div id="analytics-settings-wrap"><button type="button" id="analytics-settings">Настройки аналитики и cookie</button></div>
+<script>
+(function(){
+  'use strict';
+  var key='antemika.analytics.consent.v1', counter=114787277, active=false, choice=null;
+  var panel=document.getElementById('analytics-choice');
+  var settings=document.getElementById('analytics-settings');
+  function loadChoice(){try{return localStorage.getItem(key)}catch(e){return null}}
+  function storeChoice(value){choice=value;try{localStorage.setItem(key,value)}catch(e){}}
+  function start(){
+    if(active||choice!=='allow')return;
+    if(location.hostname!=='antemika-games.ru'&&location.hostname!=='www.antemika-games.ru')return;
+    active=true;
+    window.ym=window.ym||function(){(window.ym.a=window.ym.a||[]).push(arguments)};
+    window.ym.l=Date.now();
+    var script=document.createElement('script');script.async=true;script.src='https://mc.yandex.ru/metrika/tag.js';
+    document.head.appendChild(script);
+    window.ym(counter,'init',{webvisor:false,clickmap:false,trackLinks:true,accurateTrackBounce:true});
+  }
+  choice=loadChoice();
+  panel.hidden=choice==='allow'||choice==='deny';
+  if(choice==='allow')start();
+  document.getElementById('analytics-allow').addEventListener('click',function(){storeChoice('allow');panel.hidden=true;start();settings.focus()});
+  document.getElementById('analytics-deny').addEventListener('click',function(){storeChoice('deny');panel.hidden=true;if(active){location.reload();return}settings.focus()});
+  settings.addEventListener('click',function(){panel.hidden=!panel.hidden;if(!panel.hidden)document.getElementById('analytics-allow').focus()});
+  window.addEventListener('storage',function(event){if(event.key===key){if(active&&event.newValue!=='allow'){location.reload();return}choice=loadChoice();panel.hidden=choice==='allow'||choice==='deny';if(choice==='allow')start()}});
+})();
+</script>
+</body></html>
