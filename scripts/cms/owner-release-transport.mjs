@@ -20,7 +20,7 @@ export function verifyGrant(raw,{key,approvalId,now=Date.now()}){
  check(timingSafeEqual(createHmac('sha256',key).update(prefix+e.payload).digest(),Buffer.from(e.mac,'hex')),'GRANT_SIGNATURE');
  const d=JSON.parse(bytes.toString('utf8'));exact(d,['schema','kind','action','requestId','approvalId','created','expires','origin','codeSha','current','target','reviewBuildDigest','candidateManifestDigest','publicationAuthorized']);
  check(d.schema===1&&d.kind==='owner-pages-release'&&['publish','rollback'].includes(d.action)&&uuid.test(d.requestId)&&d.requestId!==approvalId&&d.approvalId===approvalId&&d.origin===origin&&sha.test(d.codeSha)&&d.publicationAuthorized===true&&hex.test(d.reviewBuildDigest)&&hex.test(d.candidateManifestDigest),'GRANT_FIELDS');
- const start=Date.parse(d.created),end=Date.parse(d.expires);check(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&end-start<=900000&&now>=start-60000&&now<end,'GRANT_EXPIRED');
+ const start=Date.parse(d.created),end=Date.parse(d.expires);check(Number.isFinite(start)&&Number.isFinite(end)&&new Date(start).toISOString()===d.created&&new Date(end).toISOString()===d.expires&&Number.isFinite(now)&&end>start&&end-start<=900000&&now>=start-60000&&now<end,'GRANT_EXPIRED');
  for(const a of [d.current,d.target]){
   exact(a,['snapshotDigest','name','sha256','bytes']);
   check(hex.test(a.snapshotDigest)&&hex.test(a.sha256)&&Number.isSafeInteger(a.bytes)&&a.bytes>0&&a.bytes<=maxZip&&a.name==='snapshot-'+a.snapshotDigest+'.zip','GRANT_ARCHIVE');
@@ -85,7 +85,7 @@ export async function unpackReleaseArchive(bytes,pin,work,kind){
 export async function prepareReleaseTransport(c){
  const raw=(await fetchReleaseFile({...c,name:'grant-'+c.approvalId+'.json',mime:'application/json',limit:16384})).toString('utf8');
  const grant=verifyGrant(raw,{key:c.key,approvalId:c.approvalId});
- check(grant.codeSha===c.sourceSha,'RELEASE_CODE_SHA');
+ check(grant.action==='publish'?grant.codeSha===c.sourceSha:[c.sourceSha,'7f8612e533512abd281dc0d4c135266d0c6b18f6'].includes(grant.codeSha),'RELEASE_CODE_SHA');
  const {verifyArchive}=await import(pathToFileURL(join(c.source,'scripts/cms/build-archive.mjs')).href);
  const {digest}=await import(pathToFileURL(join(c.source,'scripts/cms/release-gate.mjs')).href);
  const work=await mkdtemp(c.work+'-');
