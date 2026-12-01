@@ -17,3 +17,11 @@ test('social preview uses only approved safe cover',()=>{const path='cms-assets/
 import {resolveSite,site} from '../site-config.mjs';
 test('approved deployment targets have consistent base and canonical origin',()=>{assert.deepEqual(resolveSite('github'),{base:'/antemika-online/',origin:'https://mikhailenkoav.github.io/antemika-online/'});assert.deepEqual(resolveSite('custom'),{base:'/',origin:'https://antemika-games.ru/'});assert.throws(()=>resolveSite('unknown'));assert.equal(siteOrigin,site.origin);assert.equal(new URL(site.origin).pathname,site.base);});
 test('publisher name precedes every page title',()=>{const records=routeRecords([game],[{slug:'news',title:'News',summary:'Summary'}]);assert.equal(records[0].title,'Антемика — независимое издательство настольных игр');assert.ok(records.every(r=>r.title.startsWith('Антемика — ')));assert.ok(missingRecord.title.startsWith('Антемика — '));});
+
+test('legal fallback omits duplicate document heading only when full text exists',()=>{
+ const p={slug:'legal',title:'Правовая информация',heading:'Правовая информация',description:'Условия',blocks:{intro:'Введение',docsHeading:'Документы издательства'},body:'Полный текст АНТ-001'};
+ const get=x=>routeRecords([],[],undefined,[x]).find(r=>r.route==='legal/');
+ assert.equal(get(p).body,'Введение\n\nПолный текст АНТ-001');
+ assert.equal(get({...p,body:''}).body,'Введение\n\nДокументы издательства');
+ assert.ok(!renderRoute(template,get(p)).includes('Документы издательства'));
+});

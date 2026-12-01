@@ -20,7 +20,7 @@ export function routeRecords(games=[],news=[],settings=editorial,pages=[]){
  for(const p of pages){
   const r=result.find(r=>(r.route||'home/')===p.slug+'/');
   if(!r||!p.title||!p.heading||!p.description)throw Error('Invalid fixed page override');
-  r.title=brandedTitle(p.title);r.heading=p.heading;r.description=p.description;r.body=[...Object.values(p.blocks??{}),p.body??''].filter(Boolean).join('\n\n');
+  r.title=brandedTitle(p.title);r.heading=p.heading;r.description=p.description;r.body=[...Object.entries(p.blocks??{}).filter(([key])=>!(p.slug==='legal'&&clean(p.body)&&key==='docsHeading')).map(([,value])=>value),p.body??''].filter(Boolean).join('\n\n');
  }
  for(const [entries,prefix] of [[games,'games'],[news,'news']]){
   const seen=new Set();
