@@ -44,11 +44,21 @@ jobs:
       - id: auth
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
-          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.CMS_RELEASE_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_RELEASE_SERVICE_ACCOUNT }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive.readonly
           create_credentials_file: false
+      - name: Verify release identity isolation before reading any approved archive
+        env:
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CMS_RELEASE_FOLDER_ID: ${{ secrets.CMS_RELEASE_FOLDER_ID }}
+          CMS_RELEASE_DENY_IDS: ${{ secrets.CMS_RELEASE_DENY_IDS }}
+        run: |
+          node --input-type=module <<'JS'
+          import {verifyIsolation} from './scripts/cms/release-isolation.mjs';
+          try{const r=await verifyIsolation({folder:process.env.CMS_RELEASE_FOLDER_ID,denied:JSON.parse(process.env.CMS_RELEASE_DENY_IDS),token:process.env.CMS_ACCESS_TOKEN});console.log('ISOLATED_RELEASE_READER_OK '+r.denied);}catch(e){console.error(/^[A-Z_]{3,80}$/.test(e.message)?e.message:'RELEASE_ISOLATION_FAILED');process.exitCode=1;}
+          JS
       - id: transport
         name: Verify independent owner grant, exact archives and live baseline
         env:
