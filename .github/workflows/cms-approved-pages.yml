@@ -1,0 +1,136 @@
+name: CMS approved Pages release
+run-name: CMS approved release ${{ inputs.approval_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      approval_id:
+        description: Opaque UUID of the separately owner-signed release grant
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+env:
+  ANTEMIKA_SITE: custom
+  SOURCE_SHA: 1584d1e2b57b7dd2097ab12b9004f93a87eec819
+jobs:
+  prepare:
+    if: github.repository == 'MikhailenkoAV/antemika-online' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      request_id: ${{ steps.transport.outputs.request_id }}
+      expires: ${{ steps.transport.outputs.expires }}
+      inventory_digest: ${{ steps.transport.outputs.inventory_digest }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --test scripts/cms/owner-release-transport.test.mjs
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          path: source
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
+          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+      - id: transport
+        name: Verify independent owner grant, exact archives and live baseline
+        env:
+          CMS_APPROVAL_ID: ${{ inputs.approval_id }}
+          CMS_DEPLOYMENT_HMAC_KEY: ${{ secrets.CMS_DEPLOYMENT_HMAC_KEY }}
+          CMS_RELEASE_FOLDER_ID: ${{ secrets.CMS_RELEASE_FOLDER_ID }}
+          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          SOURCE_DIR: ${{ github.workspace }}/source
+        run: node scripts/cms/owner-release-transport.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/owner-release-output/site
+          retention-days: 1
+      - uses: actions/upload-artifact@v5
+        with:
+          name: approved-public-inventory
+          path: ${{ runner.temp }}/owner-release-output/inventory.json
+          retention-days: 7
+          if-no-files-found: error
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/owner-release-output"
+  claim:
+    needs: prepare
+    if: needs.prepare.result == 'success' && github.run_attempt == 1 && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Atomically consume one-time release request
+        env:
+          CLAIM_TOKEN: ${{ github.token }}
+          REQUEST_ID: ${{ needs.prepare.outputs.request_id }}
+          EXPIRES: ${{ needs.prepare.outputs.expires }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const e=process.env;assert.match(e.REQUEST_ID,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+          assert.ok(Date.now()<Date.parse(e.EXPIRES),'GRANT_EXPIRED');
+          const r=await fetch('https://api.github.com/repos/MikhailenkoAV/antemika-online/git/refs',{method:'POST',headers:{Authorization:'Bearer '+e.CLAIM_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(30000),body:JSON.stringify({ref:'refs/tags/cms-release-'+e.REQUEST_ID,sha:e.GITHUB_SHA})});
+          assert.equal(r.status,201,'RELEASE_ALREADY_CLAIMED_OR_UNCERTAIN');
+          console.log('ONE_TIME_RELEASE_CLAIMED');
+          JS
+  deploy:
+    needs: [prepare,claim]
+    if: needs.claim.result == 'success' && github.run_attempt == 1 && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Recheck grant has not expired after environment approval
+        env:
+          EXPIRES: ${{ needs.prepare.outputs.expires }}
+        run: node -e 'if(!(Date.now()<Date.parse(process.env.EXPIRES)))process.exit(1)'
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  verify:
+    needs: [prepare,deploy]
+    if: needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v5
+        with:
+          name: approved-public-inventory
+          path: ${{ runner.temp }}/release-inventory
+      - name: Check published files against approved inventory
+        env:
+          EXPECTED_INVENTORY: ${{ needs.prepare.outputs.inventory_digest }}
+          EXPECTED_REQUEST: ${{ needs.prepare.outputs.request_id }}
+          APPROVAL_ID: ${{ inputs.approval_id }}
+        run: node scripts/cms/verify-owner-release-public.mjs
