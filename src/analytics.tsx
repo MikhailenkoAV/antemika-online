@@ -3,24 +3,25 @@ import React from 'react';
 // Public counter identifier. No OAuth credentials or private CMS data are used here.
 const ID=114787277;
 const KEY='antemika.analytics.v1';
+const publicHost=location.protocol==='https:'&&['antemika-games.ru','www.antemika-games.ru'].includes(location.hostname);
 export const analyticsEnabled=import.meta.env.VITE_METRIKA_ENABLED==='true';
 type Consent='accepted'|'denied'|'unset';
 type Ym=((...args:unknown[])=>void)&{a?:unknown[][];l?:number};
 const w=window as Window&{ym?:Ym;disableYaCounter114787277?:boolean};
 let consent:Consent='unset',started=false;
 function stored():Consent{try{const x=localStorage.getItem(KEY);return x==='accepted'||x==='denied'?x:'unset'}catch{return 'unset'}}
-if(analyticsEnabled){consent=stored();w.disableYaCounter114787277=consent!=='accepted'}
+if(analyticsEnabled){consent=stored();w.disableYaCounter114787277=!publicHost||consent!=='accepted'}
 function send(...args:unknown[]){if(analyticsEnabled&&consent==='accepted'&&started)try{w.ym?.(ID,...args)}catch{/* analytics must not break navigation */}}
 function canonical(){return location.origin+location.pathname}
 function referrer(){try{const u=new URL(document.referrer);return ['http:','https:'].includes(u.protocol)?u.origin+'/':''}catch{return ''}}
-function start(){if(!analyticsEnabled||consent!=='accepted'||started)return;w.disableYaCounter114787277=false;
+function start(){if(!analyticsEnabled||!publicHost||consent!=='accepted'||started)return;w.disableYaCounter114787277=false;
  if(!w.ym){const stub:Ym=(...args:unknown[])=>{(stub.a??=[]).push(args)};stub.l=Date.now();w.ym=stub;}
  started=true;
  send('init',{defer:true,ssr:true,webvisor:false,clickmap:false,ecommerce:false,trackLinks:false,trackHash:false,disableYtm:true,accurateTrackBounce:true});
  send('hit',canonical(),{title:document.title,referer:referrer()});
  const script=document.createElement('script');script.async=true;script.src='https://mc.yandex.ru/metrika/tag.js?id='+ID;script.dataset.antemikaMetrika='true';document.head.append(script);
 }
-function choice(next:Consent){consent=next;w.disableYaCounter114787277=next!=='accepted';try{localStorage.setItem(KEY,next)}catch{}if(next==='accepted')start();else if(started){try{w.ym?.(ID,'destruct')}catch{};started=false;document.querySelector('script[data-antemika-metrika]')?.remove();location.reload()}}
+function choice(next:Consent){consent=next;w.disableYaCounter114787277=!publicHost||next!=='accepted';try{localStorage.setItem(KEY,next)}catch{}if(next==='accepted')start();else if(started){try{w.ym?.(ID,'destruct')}catch{};started=false;document.querySelector('script[data-antemika-metrika]')?.remove();location.reload()}}
 export function recordSection(game:string,section:string){if(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(game)&&['about','print','materials','gallery','license'].includes(section))send('reachGoal','game_section',{game,section})}
 export function recordMaterial(kind:'view'|'download',path:string,materialType?:string){
  if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|mp3|ogg|wav|mp4|webm|rar)$/.test(path))return;
