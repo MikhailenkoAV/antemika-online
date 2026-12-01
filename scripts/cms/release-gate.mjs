@@ -21,13 +21,16 @@ function exactKeys(v,keys){check(v&&typeof v==='object'&&!Array.isArray(v)&&Obje
 function equal(a,b){return canonical(a)===canonical(b)}
 function describe(model){
  check(model?.schemaVersion===1&&Array.isArray(model.games)&&Array.isArray(model.news)&&Array.isArray(model.legalDocuments),'Invalid public model');
- routeRecords(model.games,model.news);
+ routeRecords(model.games,model.news,undefined,model.pages??[]);
  const entries=new Map(),assets=new Set(),docs=new Map();
  for(const d of model.legalDocuments){
   check(typeof d.id==='string'&&d.id.length&&typeof d.sha256==='string'&&sha.test(d.sha256)&&typeof d.url==='string'&&d.url.startsWith('https://')&&!docs.has(d.id),'Invalid legal document');
   docs.set(d.id,d);
  }
- for(const [kind,list] of [['games',model.games],['news',model.news]]){
+ const pageSlugs=['home','games','news','about','online','legal'];
+ check(Array.isArray(model.pages??[]),'Invalid fixed pages');
+ for(const p of model.pages??[]){check(pageSlugs.includes(p.slug)&&typeof p.title==='string'&&typeof p.heading==='string'&&typeof p.description==='string'&&p.blocks&&typeof p.blocks==='object'&&!Array.isArray(p.blocks),'Invalid fixed page');check(p.slug==='legal'||p.body===undefined,'Unexpected legal body');}
+ for(const [kind,list] of [['games',model.games],['news',model.news],['pages',model.pages??[]]]){
   for(const entry of list){
    check(typeof entry.slug==='string'&&slug.test(entry.slug)&&!entries.has(kind+'/'+entry.slug),'Invalid or duplicate release route');
    const key=kind+'/'+entry.slug;entries.set(key,digest(entry));const own=new Set();
@@ -43,6 +46,7 @@ function describe(model){
    }
   }
  }
+ for(const slug of pageSlugs)if(!entries.has('pages/'+slug))entries.set('pages/'+slug,digest(null));
  return {modelHash:digest(model),entries,assets:[...assets].sort(order),documents:[...docs.entries()].sort((a,b)=>order(a[0],b[0])).map(([id,d])=>({id,sha256:d.sha256,url:d.url})),legalHash:digest(model.legalDocuments)};
 }
 function changes(before,after){
@@ -52,7 +56,7 @@ function changes(before,after){
 function allowedChanges(list){
  check(Array.isArray(list),'Explicit changes required');
  const seen=new Set();
- return list.map(x=>{exactKeys(x,['route','action']);check(typeof x.route==='string'&&/^(games|news)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x.route)&&['add','update','remove'].includes(x.action)&&!seen.has(x.route),'Invalid change scope');seen.add(x.route);return {route:x.route,action:x.action}}).sort((a,b)=>order(a.route,b.route));
+ return list.map(x=>{exactKeys(x,['route','action']);check(typeof x.route==='string'&&/^(?:(games|news)\/[a-z0-9]+(?:-[a-z0-9]+)*|pages\/(home|games|news|about|online|legal))$/.test(x.route)&&['add','update','remove'].includes(x.action)&&!seen.has(x.route),'Invalid change scope');seen.add(x.route);return {route:x.route,action:x.action}}).sort((a,b)=>order(a.route,b.route));
 }
 export function prepareRelease({baseline,candidate,scope,allowLegalChange=false,codeSha,origin,due,queueHash}){
  check(typeof codeSha==='string'&&commit.test(codeSha),'Invalid code SHA');
