@@ -1,103 +1,11 @@
-name: CMS publication
+name: Legacy CMS publication (retired)
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/cms/publish-request.txt']
   workflow_dispatch:
-    inputs:
-      confirm_publish:
-        description: 'Explicitly authorize the pinned release manifest'
-        type: boolean
-        default: false
-env:
-  ANTEMIKA_SITE: custom
 permissions:
   contents: read
-  id-token: write
-  pages: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
-  prepare:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_publish == true)
+  retired:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - uses: actions/configure-pages@v5
-        id: pages
-      - name: Confirm repository domain and public DNS before deployment
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {resolve4,resolveCname} from 'node:dns/promises';
-          const url=new URL(process.env.PAGES_BASE_URL);
-          assert.equal(url.hostname,'antemika-games.ru','Set Custom domain in repository Pages settings first');
-          assert.equal(url.pathname,'/','Custom domain must be served from root');
-          const expected=['185.199.108.153','185.199.109.153','185.199.110.153','185.199.111.153'];
-          for(let attempt=0;;attempt++){
-            try{
-              const addresses=(await resolve4('antemika-games.ru')).sort();
-              const aliases=(await resolveCname('www.antemika-games.ru')).map(s=>s.toLowerCase().replace(/\.$/,''));
-              assert.deepEqual(addresses,expected);
-              assert.deepEqual(aliases,['mikhailenkoav.github.io']);
-              console.log({pagesHost:url.hostname,addresses,aliases});
-              break;
-            }catch(e){if(attempt===5)throw e;console.log('DNS not yet confirmed; retrying');await new Promise(r=>setTimeout(r,15000));}
-          }
-          JS
-      - run: npm install
-      - run: node --test scripts/cms/*.test.mjs
-      - id: auth
-        uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
-          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/spreadsheets.readonly
-          create_credentials_file: false
-      - name: Prepare verified package
-        env:
-          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          CMS_ROOT_ID: ${{ secrets.CMS_ROOT_ID }}
-          CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
-        run: node scripts/cms/stage.mjs
-      - run: npm run build
-      - name: Verify exact owner-authorized release and public license
-        run: node scripts/cms/launch-release.mjs --preflight
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: prepare
-    if: needs.prepare.result == 'success' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deployment
-  verify:
-    needs: deploy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - name: Verify deployed public site and all six assets
-        run: node scripts/cms/launch-release.mjs --public
+      - run: echo "Legacy write path retired. Use the approved CMS controller after production acceptance."

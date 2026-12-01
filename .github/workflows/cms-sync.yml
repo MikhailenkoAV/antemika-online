@@ -1,44 +1,11 @@
-name: CMS sync
+name: Legacy CMS registry sync (retired)
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/cms/sync-request.txt']
   workflow_dispatch:
-    inputs:
-      confirm_write:
-        description: 'Update registry (no website publication)'
-        type: boolean
-        default: false
 permissions:
   contents: read
-  id-token: write
-concurrency:
-  group: cms-registry
-  cancel-in-progress: false
 jobs:
-  sync:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node --test scripts/cms/*.test.mjs
-      - id: auth
-        uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.CMS_WIF_PROVIDER }}
-          service_account: ${{ vars.CMS_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/spreadsheets
-          create_credentials_file: false
-      - name: Sync registry
-        env:
-          CMS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          CMS_ROOT_ID: ${{ secrets.CMS_ROOT_ID }}
-          CMS_REGISTRY_ID: ${{ secrets.CMS_REGISTRY_ID }}
-          CMS_WRITE: ${{ github.event_name == 'push' || inputs.confirm_write }}
-        run: |
-          node --input-type=module -e 'import {syncRegistry} from "./scripts/cms/registry.mjs"; console.log(await syncRegistry({token:process.env.CMS_ACCESS_TOKEN,root:process.env.CMS_ROOT_ID,registry:process.env.CMS_REGISTRY_ID,write:process.env.CMS_WRITE==="true"}));'
+      - run: echo "Legacy write path retired. Use the approved CMS controller after production acceptance."
