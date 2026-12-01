@@ -94,7 +94,7 @@ export async function prepareReleaseTransport(c){
   const target=await unpackReleaseArchive(await fetchReleaseFile({...c,name:grant.target.name,mime:'application/zip',limit:grant.target.bytes}),grant.target,work,'target');
   const a=await verifyArchive({archive:cur,trustedDigest:grant.current.snapshotDigest}),b=await verifyArchive({archive:target,trustedDigest:grant.target.snapshotDigest});
   check(b.manifest.codeSha===grant.codeSha&&b.manifest.approvalDigest===grant.candidateManifestDigest,'RELEASE_ARCHIVE_BINDING');
-  await verifyPublicFiles(a.manifest.files,{nonce:c.approvalId});
+  await verifyPublicFiles(a.manifest.files,{nonce:c.approvalId,fetcher:c.publicFetcher??fetch});
   check((await fetchReleaseFile({...c,name:'grant-'+c.approvalId+'.json',mime:'application/json',limit:16384})).toString('utf8')===raw,'GRANT_CHANGED');
   verifyGrant(raw,{key:c.key,approvalId:c.approvalId}); // recheck expiry after HTTPS verification
   const routes=m=>[...m.games.map(g=>'games/'+g.slug+'/'),...m.news.map(n=>'news/'+n.slug+'/')];
@@ -112,7 +112,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const e=process.env;
   const inventory=await prepareReleaseTransport({approvalId:e.CMS_APPROVAL_ID,key:e.CMS_DEPLOYMENT_HMAC_KEY,folder:e.CMS_RELEASE_FOLDER_ID,token:e.CMS_ACCESS_TOKEN,source:e.SOURCE_DIR,sourceSha:e.SOURCE_SHA,work:join(e.RUNNER_TEMP,'owner-release'),output:join(e.RUNNER_TEMP,'owner-release-output')});
-  const {appendFile}=await import('node:fs/promises');await appendFile(e.GITHUB_OUTPUT,'request_id='+inventory.requestId+'\nexpires='+inventory.expires+'\ninventory_digest='+inventory.inventoryDigest+'\n');
+  const {digest}=await import(pathToFileURL(join(e.SOURCE_DIR,'scripts/cms/release-gate.mjs')).href);
+  const {appendFile}=await import('node:fs/promises');await appendFile(e.GITHUB_OUTPUT,'request_id='+inventory.requestId+'\nexpires='+inventory.expires+'\ninventory_digest='+inventory.inventoryDigest+'\nreceipt_digest='+digest(inventory)+'\n');
   console.log('RELEASE_TRANSPORT_PREPARED files='+inventory.files.length);
  }catch(e){console.error(/^[A-Z_]{3,80}$/.test(e.message)?e.message:'RELEASE_PREPARE_FAILED');process.exitCode=1;}
 }
