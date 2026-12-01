@@ -1,0 +1,46 @@
+name: CMS release activation preflight
+on:
+  push:
+    branches: [development/v0.19.2-approved-release]
+    paths:
+      - '.github/workflows/cms-release-activation-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    if: github.repository == 'MikhailenkoAV/antemika-online' && github.ref == 'refs/heads/development/v0.19.2-approved-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --test scripts/cms/owner-release-transport.test.mjs scripts/cms/release-isolation.test.mjs
+      - name: Check release configuration presence without disclosing values
+        env:
+          RELEASE_KEY: ${{ secrets.CMS_DEPLOYMENT_HMAC_KEY }}
+          RELEASE_FOLDER: ${{ secrets.CMS_RELEASE_FOLDER_ID }}
+          DENIED_IDS: ${{ secrets.CMS_RELEASE_DENY_IDS }}
+          WIF: ${{ vars.CMS_RELEASE_WIF_PROVIDER }}
+          SERVICE: ${{ vars.CMS_RELEASE_SERVICE_ACCOUNT }}
+          ENABLED: ${{ vars.CMS_APPROVED_DEPLOY_ENABLED }}
+        run: |
+          node --input-type=module <<'JS'
+          const e=process.env;
+          let denied=false;
+          try {const d=JSON.parse(e.DENIED_IDS);denied=Array.isArray(d)&&d.length>=1&&d.every(x=>typeof x==='string'&&/^[A-Za-z0-9_-]+$/.test(x));}catch{}
+          const checks={
+            INDEPENDENT_RELEASE_KEY_FORMAT:/^[a-f0-9]{64}$/.test(e.RELEASE_KEY||''),
+            RELEASE_FOLDER_FORMAT:/^[A-Za-z0-9_-]{10,160}$/.test(e.RELEASE_FOLDER||''),
+            ISOLATION_DENY_LIST_FORMAT:denied,
+            WIF_PROVIDER_CONFIGURED:typeof e.WIF==='string'&&e.WIF.length>0,
+            SERVICE_ACCOUNT_CONFIGURED:typeof e.SERVICE==='string'&&e.SERVICE.length>0,
+            PRODUCTION_DISABLED:!e.ENABLED||e.ENABLED==='false'
+          };
+          for(const [name,ok] of Object.entries(checks))console.log(name+' '+(ok?'OK':'NEEDS_CONFIGURATION'));
+          if(!Object.values(checks).every(Boolean))process.exitCode=1;
+          JS
