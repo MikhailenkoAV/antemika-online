@@ -24,14 +24,14 @@ async function browserReview(dist,model,scope,review){
  try{
   const {chromium}=await import('playwright');browser=await chromium.launch();
   const origin='http://127.0.0.1:'+server.address().port,base=origin+site.base;
-  const routes=routeRecords(model.games,model.news);let pages=0,shots=0;
+  const routes=routeRecords(model.games,model.news,undefined,model.pages??[]);let pages=0,shots=0;
   for(const width of [375,1280]){
    const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
    try{
     for(const record of routes){const response=await page.goto(base+record.route);check(response?.status()===200,'Preview route missing');await page.locator('main h1').waitFor();check(await page.title()===record.title,'Preview title mismatch');check(await page.locator('link[rel=canonical]').getAttribute('href')===siteOrigin+record.route,'Preview canonical mismatch');check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Preview horizontal overflow');pages++;
-     if(!record.route||scope.some(x=>x.route+'/'===record.route&&x.action!=='remove')){
+     if(!record.route||scope.some(x=>(x.route.startsWith('pages/')?(x.route==='pages/home'?'':x.route.slice(6)+'/'):x.route+'/')===record.route&&x.action!=='remove')){
       await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:join(review,'page-'+shots+'-'+width+'.png'),fullPage:true,animations:'disabled'});shots++;
       const tab=page.getByRole('tab',{name:'Игровые материалы',exact:true});if(await tab.count()){await tab.click();check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Preview materials overflow');await page.screenshot({path:join(review,'materials-'+shots+'-'+width+'.png'),fullPage:true,animations:'disabled'});shots++;}
      }
