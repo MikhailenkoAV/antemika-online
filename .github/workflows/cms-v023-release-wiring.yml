@@ -1,0 +1,26 @@
+name: CMS v0.23 release wiring tests
+on:
+  push:
+    branches: [development/v0.23.0-release-wiring]
+    paths: ['.github/workflows/cms-v023-release-wiring.yml','scripts/cms/owner-release-transport.mjs','scripts/cms/owner-release-transport.test.mjs','.github/workflows/cms-approved-pages.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    if: github.repository == 'MikhailenkoAV/antemika-online' && github.ref == 'refs/heads/development/v0.23.0-release-wiring'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --test scripts/cms/owner-release-transport.test.mjs scripts/cms/release-isolation.test.mjs
+      - uses: actions/checkout@v5
+        with:
+          ref: aeee99f7470ba07d4a47d97419f0441515793f59
+          path: source
+          persist-credentials: false
+      - run: node --test source/scripts/cms/game-builder.test.mjs source/scripts/cms/game-layout.test.mjs source/scripts/cms/release-gate.test.mjs
