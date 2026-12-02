@@ -2,6 +2,7 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {validateGameLayout} from './game-layout.mjs';
 import {validateDist} from './validate-dist.mjs';
 import {routeRecords,siteOrigin} from '../seo.mjs';
 const check=(x,m)=>{if(!x)throw Error(m)};
@@ -33,6 +34,7 @@ function describe(model){
  for(const [kind,list] of [['games',model.games],['news',model.news],['pages',model.pages??[]]]){
   for(const entry of list){
    check(typeof entry.slug==='string'&&slug.test(entry.slug)&&!entries.has(kind+'/'+entry.slug),'Invalid or duplicate release route');
+   if(kind==='games'&&entry.pageLayout!==undefined)validateGameLayout(entry.pageLayout);
    const key=kind+'/'+entry.slug;entries.set(key,digest(entry));const own=new Set();
    check(Array.isArray(entry.materials??[]),'Invalid materials list');
    for(const a of entry.materials??[]){
