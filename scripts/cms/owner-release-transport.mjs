@@ -82,10 +82,11 @@ export async function unpackReleaseArchive(bytes,pin,work,kind){
  ].join('\n'),path,out],{stdio:'pipe',timeout:60000,env:{PATH:process.env.PATH??'/usr/bin:/bin'}});check(py.status===0,'RELEASE_ZIP');return out;
 }
 // The sole deployable directory is a verified static dist, not the review or private model metadata.
+export function allowedReleaseCode(grant,sourceSha){return grant.action==='publish'?grant.codeSha===sourceSha:grant.action==='rollback'&&[sourceSha,'1584d1e2b57b7dd2097ab12b9004f93a87eec819','7f8612e533512abd281dc0d4c135266d0c6b18f6'].includes(grant.codeSha);}
 export async function prepareReleaseTransport(c){
  const raw=(await fetchReleaseFile({...c,name:'grant-'+c.approvalId+'.json',mime:'application/json',limit:16384})).toString('utf8');
  const grant=verifyGrant(raw,{key:c.key,approvalId:c.approvalId});
- check(grant.action==='publish'?grant.codeSha===c.sourceSha:[c.sourceSha,'7f8612e533512abd281dc0d4c135266d0c6b18f6'].includes(grant.codeSha),'RELEASE_CODE_SHA');
+ check(allowedReleaseCode(grant,c.sourceSha),'RELEASE_CODE_SHA');
  const {verifyArchive}=await import(pathToFileURL(join(c.source,'scripts/cms/build-archive.mjs')).href);
  const {digest}=await import(pathToFileURL(join(c.source,'scripts/cms/release-gate.mjs')).href);
  const work=await mkdtemp(c.work+'-');
