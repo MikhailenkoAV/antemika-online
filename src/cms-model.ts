@@ -4,7 +4,10 @@ export interface LegalDocument {id:string;title:string;revision:string;url:strin
 export interface LicenseNotice {editionId:string;formatId:string;licenseId:string;effectiveDate:string;exclusions:string;notice:string;edition:{id:string;version:string;author:string;copyrightHolder:string;publisher:string;licensor:string};document:LegalDocument}
 export interface PrintBlock {id:string;editionId:string;formatId:string;type:string;content:string|string[]|string[][]|{label:string;url:string};order:number}
 export interface Feature {id:string;title:string;description:string;order:number}
-export interface GameLayout {schema:1;format:'unspecified'|'browser'|'pnp'|'physical';sections:{rules:string;print:string;online:string};}
+export type BuilderBlock = {type:'heading'|'text'|'note';text:string}|{type:'list';items:string[]}|{type:'table';rows:string[][]}|{type:'image'|'file';path:string;label:string}|{type:'link';url:string;label:string};
+export interface BuilderTab {id:string;title:string;blocks:BuilderBlock[]}
+export interface GameBuilder {schema:1;order:string[];tabs:BuilderTab[]}
+export interface GameLayout {builder?:GameBuilder;schema:1;format:'unspecified'|'browser'|'pnp'|'physical';sections:{rules:string;print:string;online:string};}
 export interface CmsGame {pageLayout?:GameLayout;type:'game';slug:string;title:string;summary:string;status:string;homepage:boolean;description?:string;features?:Feature[];printBlocks?:PrintBlock[];subtitle?:string;coverAlt?:string;seoTitle?:string;seoDescription?:string;genre?:string;players?:string;age?:string;duration?:string;materials?:Material[];formats?:DistributionFormat[];editionVersion?:string;licenses?:LicenseNotice[]}
 export interface CmsNews {type:'news';slug:string;title:string;summary:string;homepage:boolean;date:string;category:string;body:string;related_game?:string;materials?:Material[]}
 export interface CmsPage {slug:string;title:string;heading:string;description:string;blocks:Record<string,string>;body?:string;materials?:Material[]}

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateBuilder,validateBuilderAssets,STANDARD_TABS} from './game-builder.mjs';
+import {validateGameLayout} from './game-layout.mjs';
+const path='cms-assets/'+'a'.repeat(64)+'.webp',pdf='cms-assets/'+'b'.repeat(64)+'.pdf';
+const layout={schema:1,format:'browser',sections:{rules:'Rules',print:'',online:'Planned'}};
+const builder={schema:1,order:['about','custom-1',...STANDARD_TABS.slice(1)],tabs:[{id:'custom-1',title:'Пример партии',blocks:[{type:'heading',text:'Заголовок'},{type:'text',text:'<script>plain</script>'},{type:'note',text:'Note'},{type:'list',items:['One','Two']},{type:'table',rows:[['A','B'],['1','2']]},{type:'image',path,label:'Image'},{type:'file',path:pdf,label:'Rules'},{type:'link',url:'https://example.invalid/info',label:'More'}]}]};
+test('builder roundtrip preserves order and legacy layouts',()=>{assert.deepEqual(validateGameLayout(layout),layout);assert.deepEqual(validateGameLayout({...layout,builder}).builder,builder);});
+test('rejects unknown, missing, duplicate mandatory tab ids, unbounded and unsafe blocks',()=>{for(const bad of [{...builder,order:builder.order.filter(x=>x!=='license')},{...builder,order:['custom-1',...STANDARD_TABS]},{...builder,tabs:[{...builder.tabs[0],title:'Об игре'}]},{...builder,tabs:[{...builder.tabs[0],blocks:[]}]},{...builder,tabs:[{...builder.tabs[0],blocks:[{type:'link',url:'javascript:alert(1)',label:'bad'}]}]},{...builder,tabs:[{...builder.tabs[0],blocks:[{type:'table',rows:[['A','B'],['C']]}]}]}])assert.throws(()=>validateBuilder(bad),/GAME_BUILDER_INVALID/);});
+test('references must be visible or downloadable materials of the same game',()=>{const assets=[{path,mimeType:'image/webp',view:true,download:false},{path:pdf,mimeType:'application/pdf',view:true,download:false}];assert.equal(validateBuilderAssets(builder,assets),true);assert.throws(()=>validateBuilderAssets(builder,assets.slice(0,1)));assert.throws(()=>validateBuilderAssets(builder,[{...assets[0],view:false},assets[1]]));});
