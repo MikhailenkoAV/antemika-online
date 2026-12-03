@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,readFile,writeFile,rm,copyFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,dirname} from 'node:path';
+import {routeRecords,sitemap} from '../seo.mjs';
+import {verificationFiles,verifyDomainFiles} from './domain-verification.mjs';
+import {validateDist} from './validate-dist.mjs';
+const model={schemaVersion:1,games:[],news:[],legalDocuments:[]};
+test('exact domain verification files, historical archives and unknown HTML isolation',async()=>{const dir=await mkdtemp(join(tmpdir(),'ant-domain-'));try{for(const r of routeRecords()){const p=join(dir,r.route,'index.html');await mkdir(dirname(p),{recursive:true});await writeFile(p,'fixture');}await writeFile(join(dir,'404.html'),'fixture');await writeFile(join(dir,'sitemap.xml'),sitemap(routeRecords()));const before=await validateDist({model,dir});const names=Object.keys(verificationFiles);await assert.rejects(verifyDomainFiles(dir));await copyFile(join('public',names[0]),join(dir,names[0]));await assert.rejects(validateDist({model,dir}),/Incomplete domain verification/);await copyFile(join('public',names[1]),join(dir,names[1]));await verifyDomainFiles(dir);assert.deepEqual(await validateDist({model,dir}),before);await writeFile(join(dir,'unapproved.html'),'unexpected');await assert.rejects(validateDist({model,dir}),/Unexpected or missing page route/);await rm(join(dir,'unapproved.html'));await writeFile(join(dir,names[0]),'tampered');await assert.rejects(validateDist({model,dir}),/Invalid domain verification file/);}finally{await rm(dir,{recursive:true,force:true})}});

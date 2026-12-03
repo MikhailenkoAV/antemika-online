@@ -1,3 +1,4 @@
+import {verificationFiles,verifyDomainFile} from './domain-verification.mjs';
 // Check the built CMS package, not merely the staging model. No network or writes.
 import {readFile,readdir,lstat} from 'node:fs/promises';
 import {join,relative} from 'node:path';
@@ -13,13 +14,14 @@ export async function validateDist({model,dir='dist'}){
   if(/\.(zip|rar)$/.test(asset.path)&&(asset.view||!asset.download))throw Error('Invalid archive access');
   expectedAssets.add(asset.path);
  }
- const actualRoutes=new Set(),actualAssets=new Set();
+ const actualRoutes=new Set(),actualAssets=new Set();const actualVerification=new Set();
  async function walk(path){
   for(const entry of await readdir(path,{withFileTypes:true})){
    const full=join(path,entry.name),rel=relative(dir,full).split('\\').join('/');
    if(entry.isSymbolicLink()||!entry.isDirectory()&&!entry.isFile())throw Error('Unexpected package entry');
    if(/(^|\/)(?:\.git|src|scripts|\.env[^/]*|node_modules)(\/|$)/.test(rel))throw Error('Private directory or file in package');
    if(entry.isDirectory()){await walk(full);continue;}
+   if(Object.hasOwn(verificationFiles,rel)){await verifyDomainFile(dir,rel);actualVerification.add(rel);continue;}
    if(rel.endsWith('.html'))actualRoutes.add(rel);
    if(rel.startsWith('cms-assets/')){
     if(!expectedAssets.has(rel))throw Error('Unapproved asset in package');
@@ -31,6 +33,7 @@ export async function validateDist({model,dir='dist'}){
  }
  if(!(await lstat(dir)).isDirectory())throw Error('Invalid distribution directory');
  await walk(dir);
+ if(actualVerification.size!==0&&actualVerification.size!==Object.keys(verificationFiles).length)throw Error('Incomplete domain verification');
  if(actualRoutes.size!==expectedRoutes.size||[...expectedRoutes].some(r=>!actualRoutes.has(r)))throw Error('Unexpected or missing page route');
  if(actualAssets.size!==expectedAssets.size||[...expectedAssets].some(r=>!actualAssets.has(r)))throw Error('Missing public asset');
  if(await readFile(join(dir,'sitemap.xml'),'utf8')!==sitemap(routes))throw Error('Invalid sitemap');

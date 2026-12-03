@@ -1,3 +1,4 @@
+import {verifyDomainFiles} from './cms/domain-verification.mjs';
 import {mkdir,readdir,readFile,writeFile} from 'node:fs/promises';
 import {routeRecords,renderRoute,missingRecord,sitemap} from './seo.mjs';
 let model;
@@ -13,3 +14,5 @@ for(const record of records){
 }
 await writeFile('dist/404.html',renderRoute(template,missingRecord,{notFound:true}));
 await writeFile('dist/sitemap.xml',sitemap(records));
+
+await verifyDomainFiles('dist');

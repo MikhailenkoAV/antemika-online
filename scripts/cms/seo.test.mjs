@@ -18,10 +18,10 @@ import {resolveSite,site} from '../site-config.mjs';
 test('approved deployment targets have consistent base and canonical origin',()=>{assert.deepEqual(resolveSite('github'),{base:'/antemika-online/',origin:'https://mikhailenkoav.github.io/antemika-online/'});assert.deepEqual(resolveSite('custom'),{base:'/',origin:'https://antemika-games.ru/'});assert.throws(()=>resolveSite('unknown'));assert.equal(siteOrigin,site.origin);assert.equal(new URL(site.origin).pathname,site.base);});
 test('publisher name precedes every page title',()=>{const records=routeRecords([game],[{slug:'news',title:'News',summary:'Summary'}]);assert.equal(records[0].title,'Антемика — независимое издательство настольных игр');assert.ok(records.every(r=>r.title.startsWith('Антемика — ')));assert.ok(missingRecord.title.startsWith('Антемика — '));});
 
-test('legal fallback omits duplicate document heading only when full text exists',()=>{
- const p={slug:'legal',title:'Правовая информация',heading:'Правовая информация',description:'Условия',blocks:{intro:'Введение',docsHeading:'Документы издательства'},body:'Полный текст АНТ-001'};
+test('legal fallback contains six approved documents, not arbitrary internal body',()=>{
+ const p={slug:'legal',title:'Правовая информация',heading:'Правовая информация',description:'Условия',blocks:{intro:'Введение',docsHeading:'Документы издательства'},body:'PRIVATE_SENTINEL_DO_NOT_EXPORT'};
  const get=x=>routeRecords([],[],undefined,[x]).find(r=>r.route==='legal/');
- assert.equal(get(p).body,'Введение\n\nПолный текст АНТ-001');
- assert.equal(get({...p,body:''}).body,'Введение\n\nДокументы издательства');
- assert.ok(!renderRoute(template,get(p)).includes('Документы издательства'));
+ const r=get(p);assert.ok(!r.body.includes('PRIVATE_SENTINEL_DO_NOT_EXPORT'));assert.equal(r.body,get({...p,body:''}).body);
+ const html=renderRoute(template,r);for(const id of ['publisher','license-a','license-b','license-v','privacy','analytics-consent','privacy-2-1','privacy-3'])assert.ok(html.includes('id="'+id+'"'));
+ assert.ok(!html.includes('PRIVATE_SENTINEL_DO_NOT_EXPORT'));
 });
