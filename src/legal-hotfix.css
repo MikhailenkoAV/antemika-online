@@ -2,4 +2,4 @@
 
 .legal-hotfix::after{content:'';display:block;height:var(--legal-scroll-room,0px);pointer-events:none}@media print{.legal-hotfix::after{display:none}}
 
-.analytics-adult{display:flex;align-items:flex-start;gap:.55rem;margin:.75rem 0}.analytics-adult input{margin-top:.3em;flex:none}
+
