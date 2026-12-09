@@ -1,3 +1,5 @@
+import {piValidateTransition,piAssets} from './physical-model.mjs';
+import {qrValidateModelTransition} from './qr-model.mjs';
 // Generic release gate. Preparation is not approval; only a trusted out-of-band digest authorizes a candidate.
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -23,8 +25,8 @@ function exactKeys(v,keys){check(v&&typeof v==='object'&&!Array.isArray(v)&&Obje
 function equal(a,b){return canonical(a)===canonical(b)}
 function describe(model){
  check(model?.schemaVersion===1&&Array.isArray(model.games)&&Array.isArray(model.news)&&Array.isArray(model.legalDocuments),'Invalid public model');
- routeRecords(model.games,model.news,undefined,model.pages??[]);
- const entries=new Map(),assets=new Set(),docs=new Map();
+ routeRecords(model.games,model.news,undefined,model.pages??[],model.physicalEditions??[]);
+ const entries=new Map(),assets=new Set(piAssets(model)),docs=new Map();
  for(const d of model.legalDocuments){
   check(typeof d.id==='string'&&d.id.length&&typeof d.sha256==='string'&&sha.test(d.sha256)&&typeof d.url==='string'&&d.url.startsWith('https://')&&!docs.has(d.id),'Invalid legal document');
   docs.set(d.id,d);
@@ -67,6 +69,7 @@ export function prepareRelease({baseline,candidate,scope,allowLegalChange=false,
  check(typeof due==='string'&&Number.isFinite(Date.parse(due))&&new Date(due).toISOString()===due,'Invalid release time');
  check(typeof queueHash==='string'&&sha.test(queueHash),'Missing verified queue hash');
  check(typeof allowLegalChange==='boolean','Explicit legal scope required');
+ qrValidateModelTransition(baseline,candidate);piValidateTransition(baseline,candidate);
  const before=describe(baseline),after=describe(candidate),actual=changes(before.entries,after.entries);
  check(equal(actual,allowedChanges(scope)),'Unexpected public catalog changes');
  const legalChanged=before.legalHash!==after.legalHash;

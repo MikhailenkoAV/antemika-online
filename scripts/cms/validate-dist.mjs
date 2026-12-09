@@ -1,3 +1,5 @@
+import {piAssets} from './physical-model.mjs';
+import {physicalDigest} from '../physical-pages.mjs';
 import {verificationFiles,verifyDomainFile} from './domain-verification.mjs';
 // Check the built CMS package, not merely the staging model. No network or writes.
 import {readFile,readdir,lstat} from 'node:fs/promises';
@@ -7,8 +9,8 @@ import {pathToFileURL} from 'node:url';
 import {routeRecords,sitemap} from '../seo.mjs';
 export async function validateDist({model,dir='dist'}){
  if(model?.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw Error('Invalid staged model');
- const routes=routeRecords(model.games,model.news,undefined,model.pages??[]),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
- const expectedAssets=new Set();
+ const routes=routeRecords(model.games,model.news,undefined,model.pages??[],model.physicalEditions??[]),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
+ const expectedAssets=new Set(piAssets(model));
  for(const entry of [...model.games,...model.news,...(model.pages??[])])for(const asset of entry.materials??[]){
   if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(asset.path)||typeof asset.view!=='boolean'||typeof asset.download!=='boolean'||(!asset.view&&!asset.download))throw Error('Invalid public asset');
   if(/\.(zip|rar)$/.test(asset.path)&&(asset.view||!asset.download))throw Error('Invalid archive access');
@@ -36,6 +38,8 @@ export async function validateDist({model,dir='dist'}){
  if(actualVerification.size!==0&&actualVerification.size!==Object.keys(verificationFiles).length)throw Error('Incomplete domain verification');
  if(actualRoutes.size!==expectedRoutes.size||[...expectedRoutes].some(r=>!actualRoutes.has(r)))throw Error('Unexpected or missing page route');
  if(actualAssets.size!==expectedAssets.size||[...expectedAssets].some(r=>!actualAssets.has(r)))throw Error('Missing public asset');
+ for(const r of routes.filter(x=>x.noindex)){const html=await readFile(join(dir,r.route,'index.html'),'utf8');if(!html.includes('<meta name="robots" content="noindex, nofollow">')||/<script\b/i.test(html))throw Error('QR route policy mismatch');}
+ for(const r of routes.filter(x=>x.physical)){const html=await readFile(join(dir,r.route,'index.html'),'utf8');if(!html.includes('<meta name="antemika-physical-digest" content="'+physicalDigest(r.physical)+'">')||/<script\b/i.test(html))throw Error('Physical snapshot page mismatch');}
  if(await readFile(join(dir,'sitemap.xml'),'utf8')!==sitemap(routes))throw Error('Invalid sitemap');
  return {routes:actualRoutes.size,assets:actualAssets.size};
 }

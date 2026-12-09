@@ -1,3 +1,4 @@
+import {piAssets} from './physical-model.mjs';
 import {preparePackage} from './prepare-package.mjs';
 import {mkdir,cp,rm,readFile,readdir} from 'node:fs/promises';
 const {dir,files,bytes}=await preparePackage({token:process.env.CMS_ACCESS_TOKEN,root:process.env.CMS_ROOT_ID,registry:process.env.CMS_REGISTRY_ID});
@@ -9,6 +10,7 @@ try{
   if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(a.path)||(!a.view&&!a.download))throw Error('Invalid public asset');
   expected.add(a.path.slice(11));
  }
+ for(const path of piAssets(model))expected.add(path.slice(11));
  if(assets.length!==expected.size||assets.some(a=>!expected.has(a)))throw Error('Unexpected public asset');
  await mkdir('src/generated',{recursive:true});
  await cp(dir+'/cms.json','src/generated/cms.json');
