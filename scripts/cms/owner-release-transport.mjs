@@ -5,6 +5,7 @@ import {readFile,mkdir,mkdtemp,writeFile,rm,cp} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {downloadPinnedArchive} from './archive-reader.mjs';
 const origin='https://antemika-games.ru/';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const hex=/^[a-f0-9]{64}$/,sha=/^[a-f0-9]{40}$/;
@@ -28,14 +29,18 @@ export function verifyGrant(raw,{key,approvalId,now=Date.now()}){
  check(d.current.snapshotDigest!==d.target.snapshotDigest&&d.current.sha256!==d.target.sha256,'GRANT_NO_CHANGE');
  return d;
 }
-export async function fetchReleaseFile({folder,token,name,mime,limit,fetcher=fetch}){
+async function locateReleaseFile({folder,token,name,mime,limit,fetcher=fetch}){
  check(/^[A-Za-z0-9_-]{1,160}$/.test(folder)&&typeof token==='string'&&token&&/^[A-Za-z0-9_.-]{1,180}$/.test(name),'RELEASE_CONFIG');
  const api='https://www.googleapis.com/drive/v3/files';
  const get=async u=>{const r=await fetcher(u,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(60000)});check(r.ok,'RELEASE_DRIVE');return r;};
  const q=new URLSearchParams({q:"'"+folder+"' in parents and name = '"+name+"' and trashed = false",fields:'nextPageToken,files(id,name,mimeType,size,parents,trashed)',pageSize:'10'});
  const l=await (await get(api+'?'+q)).json();check(!l.nextPageToken&&l.files?.length===1,'RELEASE_FILE_NOT_UNIQUE');
  const f=l.files[0],n=Number(f.size);check(/^[A-Za-z0-9_-]+$/.test(f.id)&&f.name===name&&f.mimeType===mime&&f.trashed===false&&f.parents?.length===1&&f.parents[0]===folder&&Number.isSafeInteger(n)&&n>0&&n<=limit,'RELEASE_FILE_META');
- const r=await get(api+'/'+f.id+'?alt=media');let size=0;const chunks=[];for await(const b of r.body){size+=b.length;check(size<=n,'RELEASE_SIZE');chunks.push(Buffer.from(b));}
+ return {url:api+'/'+f.id+'?alt=media',get,n};
+}
+export async function fetchReleaseFile(options){
+ const {url,get,n}=await locateReleaseFile(options);
+ const r=await get(url);let size=0;const chunks=[];for await(const b of r.body){size+=b.length;check(size<=n,'RELEASE_SIZE');chunks.push(Buffer.from(b));}
  check(size===n,'RELEASE_SIZE');return Buffer.concat(chunks);
 }
 export async function verifyPublicFiles(files,{fetcher=fetch,nonce='verify',removedRoutes=[]}={}){
@@ -47,11 +52,11 @@ export async function verifyPublicFiles(files,{fetcher=fetch,nonce='verify',remo
   const path=f.path==='index.html'?'':f.path.replace(/\/index\.html$/,'/'),url=new URL(path,origin);url.searchParams.set('cms_check',nonce);
   const r=await fetcher(url.href,{redirect:'error',cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(30000)});
   check(r.status===200||(f.path==='404.html'&&r.status===404),'PUBLIC_HTTP');
-  let n=0;const chunks=[];for await(const b of r.body){n+=b.length;check(n<=f.bytes,'PUBLIC_SIZE');chunks.push(Buffer.from(b));}
-  check(n===f.bytes&&hash(Buffer.concat(chunks))===f.sha256,'PUBLIC_HASH');
+  let n=0;const digest=createHash('sha256');for await(const b of r.body){n+=b.length;check(n<=f.bytes,'PUBLIC_SIZE');digest.update(b);}
+  check(n===f.bytes&&digest.digest('hex')===f.sha256,'PUBLIC_HASH');
  }
  for(const route of removedRoutes){
-  check(/^(games|news)\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(route),'PUBLIC_REMOVED_ROUTE');
+  check(/^(games|news|qr)\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(route),'PUBLIC_REMOVED_ROUTE');
   const url=new URL(route,origin);url.searchParams.set('cms_check',nonce);
   const r=await fetcher(url.href,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});check(r.status===404,'PUBLIC_ROUTE_REMAINS');
  }
@@ -59,7 +64,10 @@ export async function verifyPublicFiles(files,{fetcher=fetch,nonce='verify',remo
 }
 export async function unpackReleaseArchive(bytes,pin,work,kind){
  check(['current','target'].includes(kind)&&bytes.length===pin.bytes&&bytes.length<=maxZip&&hash(bytes)===pin.sha256,'RELEASE_ZIP_HASH');
- const path=join(work,kind+'.zip'),out=join(work,kind);await writeFile(path,bytes,{flag:'wx',mode:0o600});await mkdir(out);
+ const path=join(work,kind+'.zip'),out=join(work,kind);await writeFile(path,bytes,{flag:'wx',mode:0o600});return extractVerifiedZip(path,out);
+}
+async function extractVerifiedZip(path,out){
+ await mkdir(out);
  const py=spawnSync('python3',['-c',[
   'import pathlib,re,stat,sys,zipfile',
   'root=pathlib.Path(sys.argv[2]); seen=set(); total=0',
@@ -89,16 +97,27 @@ export async function prepareReleaseTransport(c){
  check(allowedReleaseCode(grant,c.sourceSha),'RELEASE_CODE_SHA');
  const {verifyArchive}=await import(pathToFileURL(join(c.source,'scripts/cms/build-archive.mjs')).href);
  const {digest}=await import(pathToFileURL(join(c.source,'scripts/cms/release-gate.mjs')).href);
+ const {piAssertRollbackSafe,piValidateTransition}=await import(pathToFileURL(join(c.source,'scripts/cms/physical-model.mjs')).href);
+ const {qrValidateModelTransition}=await import(pathToFileURL(join(c.source,'scripts/cms/qr-model.mjs')).href);
+ const {la150RollbackRights_}=await import('./rollback-rights.mjs');
+ const {routeRecords}=await import(pathToFileURL(join(c.source,'scripts/seo.mjs')).href);
  const work=await mkdtemp(c.work+'-');
  try{
-  const cur=await unpackReleaseArchive(await fetchReleaseFile({...c,name:grant.current.name,mime:'application/zip',limit:grant.current.bytes}),grant.current,work,'current');
-  const target=await unpackReleaseArchive(await fetchReleaseFile({...c,name:grant.target.name,mime:'application/zip',limit:grant.target.bytes}),grant.target,work,'target');
+  async function receive(kind) {
+    const pin=grant[kind], path=join(work,kind+'.zip');
+    const {url,n}=await locateReleaseFile({...c,name:pin.name,mime:'application/zip',limit:pin.bytes});
+    check(n===pin.bytes,'RELEASE_SIZE');
+    await downloadPinnedArchive({url,token:c.token,pin,path,fetcher:c.fetcher});
+    return extractVerifiedZip(path,join(work,kind));
+  }
+  const cur=await receive('current'),target=await receive('target');
   const a=await verifyArchive({archive:cur,trustedDigest:grant.current.snapshotDigest}),b=await verifyArchive({archive:target,trustedDigest:grant.target.snapshotDigest});
   check(b.manifest.codeSha===grant.codeSha&&b.manifest.approvalDigest===grant.candidateManifestDigest,'RELEASE_ARCHIVE_BINDING');
+  if(grant.action==='rollback'){piAssertRollbackSafe(a.model,b.model);la150RollbackRights_(a.model,b.model);} else{qrValidateModelTransition(a.model,b.model);piValidateTransition(a.model,b.model);}
   await verifyPublicFiles(a.manifest.files,{nonce:c.approvalId,fetcher:c.publicFetcher??fetch});
   check((await fetchReleaseFile({...c,name:'grant-'+c.approvalId+'.json',mime:'application/json',limit:16384})).toString('utf8')===raw,'GRANT_CHANGED');
   verifyGrant(raw,{key:c.key,approvalId:c.approvalId}); // recheck expiry after HTTPS verification
-  const routes=m=>[...m.games.map(g=>'games/'+g.slug+'/'),...m.news.map(n=>'news/'+n.slug+'/')];
+  const routes=m=>routeRecords(m.games,m.news,undefined,m.pages??[],m.physicalEditions??[]).map(r=>r.route);
   const nextRoutes=new Set(routes(b.model));
   const removedRoutes=routes(a.model).filter(r=>!nextRoutes.has(r));
   await mkdir(c.output,{mode:0o700});

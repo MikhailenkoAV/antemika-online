@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 env:
   ANTEMIKA_SITE: custom
-  SOURCE_SHA: c4e67b45e9263cee4f76278ff7df45bd46b3712c
+  SOURCE_SHA: 460c5134e402a9c4b2884fb5c41b1b214cd61d90
 jobs:
   prepare:
     if: github.repository == 'MikhailenkoAV/antemika-online' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.CMS_APPROVED_DEPLOY_ENABLED == 'true'
