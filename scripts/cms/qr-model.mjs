@@ -58,7 +58,7 @@ function validateQrDraft(q){
 function qrReferences(q){return !q?.enabled?new Set():new Set([q.rules.path,...q.archives.map(x=>x.path),...q.extras.map(x=>x.path).filter(Boolean)]);}
 // A published revision's identity is immutable; compatibility notes remain editorial text.
 function qrSameRevision(a,b){return !!a&&!!b&&['path','version','revision','date','publishedDate','stage'].every(k=>a[k]===b[k]);}
-function qrRetainsHistory(a,b){return !!a?.enabled&&!!b?.enabled&&[a.rules,...a.archives].every(r=>[b.rules,...b.archives].some(x=>qrSameRevision(r,x)));}
+function qrRetainsHistory(a,b){if(!a?.enabled||!b?.enabled||![a.rules,...a.archives].every(r=>[b.rules,...b.archives].some(x=>qrSameRevision(r,x))))return false;try{if(qrValidateRuleLicenses(a)){if(!qrValidateRuleLicenses(b))return false;for(const r of [a.rules,...a.archives]){const n=qrRuleLicenseNotice(a,r),m=qrRuleLicenseNotice(b,r);if(!m||!['type','title','text','path','url'].every(k=>m[k]===n[k]))return false;}}return true;}catch{return false;}}
 function qrValidateTransition(old,next){
  if(!old){if(next)validateQr(next);return;}
  qrCheck(next,'RESERVED');const a=validateQr(old),b=validateQr(next);const names=new Set([b.slug,...b.aliases]);for(const n of [a.slug,...a.aliases])qrCheck(names.has(n),'PERMANENT_URL');
