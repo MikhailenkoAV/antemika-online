@@ -7,9 +7,12 @@ import {join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {routeRecords,sitemap} from '../seo.mjs';
-export async function validateDist({model,dir='dist'}){
+export async function validateDist({model,dir='dist',siteArchiveIdentity=null}){
  if(model?.schemaVersion!==1||!Array.isArray(model.games)||!Array.isArray(model.news))throw Error('Invalid staged model');
- const routes=routeRecords(model.games,model.news,undefined,model.pages??[],model.physicalEditions??[]),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
+ // This exact owner-signed live archive predates the separate noindex batch page.
+ // New builds and all other archives must include the complete current route set.
+ const pre001=siteArchiveIdentity?.codeSha==='d066c18c8af2370c04870346c91dcf96cff156cd'&&siteArchiveIdentity?.digest==='3fed4537a410db16e0161ae6d3420704dcc29000fd35cc2f7e17be97051c02ab';
+ const routes=routeRecords(model.games,model.news,undefined,model.pages??[],model.physicalEditions??[]).filter(r=>!pre001||!r.plannedPhysical),expectedRoutes=new Set([...routes.map(r=>r.route+'index.html'),'404.html']);
  const expectedAssets=new Set(piAssets(model));
  for(const entry of [...model.games,...model.news,...(model.pages??[])])for(const asset of entry.materials??[]){
   if(!/^cms-assets\/[a-f0-9]{64}\.(pdf|png|jpg|webp|txt|zip|rar|mp3|ogg|wav|mp4|webm)$/.test(asset.path)||typeof asset.view!=='boolean'||typeof asset.download!=='boolean'||(!asset.view&&!asset.download))throw Error('Invalid public asset');

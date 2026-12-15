@@ -61,7 +61,7 @@ export async function verifyArchive({archive,trustedDigest}){
  const manifest=await smallJson(join(archive,'manifest.json'),4*1024*1024);
  check(timingSafeEqual(Buffer.from(trustedDigest,'hex'),Buffer.from(digest(manifest),'hex')),'Snapshot manifest digest mismatch');validateManifest(manifest);
  const model=await smallJson(join(archive,'model.json'),16*1024*1024);check(digest(model)===manifest.modelHash,'Snapshot model digest mismatch');
- check(identical(await inventory(join(archive,'dist')),manifest.files),'Snapshot inventory mismatch');await validateDist({model,dir:join(archive,'dist')});
+ check(identical(await inventory(join(archive,'dist')),manifest.files),'Snapshot inventory mismatch');await validateDist({model,dir:join(archive,'dist'),siteArchiveIdentity:{codeSha:manifest.codeSha,digest:trustedDigest}});
  return {manifest,model};
 }
 export async function restoreBuild({archive,target,trustedDigest}){
