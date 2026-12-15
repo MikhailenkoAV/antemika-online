@@ -17,3 +17,27 @@ export function renderPhysicalRoute(rec,origin,stylesheet=''){
  const head=(stylesheet&&/^\/(?:[A-Za-z0-9_.-]+\/)*assets\/[A-Za-z0-9_.-]+\.css$/.test(stylesheet)?'<link rel="stylesheet" href="'+esc(stylesheet)+'">':'')+'<link rel="canonical" href="'+esc(origin+s.route)+'"><meta name="antemika-physical-digest" content="'+physicalDigest(s)+'">';
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>'+esc(rec.title)+'</title>'+head+'<style>'+css+'</style></head><body><header><a href="'+href('')+'"><img src="'+href('logo.webp')+'" alt="Антемика"></a></header><main><section class="hero"><div><p class="eyebrow">Информация о физическом издании</p><h1>'+esc(s.title)+'</h1><p>Редакция '+esc(r.physicalRevision)+' · тираж '+esc(s.lotKey)+'</p></div>'+cover+'</section>'+group(...groups[0])+components+groups.slice(1,6).map(g=>group(...g)).join('')+rules+group(...groups[6])+'</main><footer><nav><a href="'+href('')+'">Антемика</a><a href="'+href('legal/')+'">Правовая информация</a><a href="'+href('legal/#privacy')+'">Политика обработки ПД</a></nav><p class="note">Идентификатор издания: '+esc(s.editionId)+' / '+esc(s.lotKey)+'</p></footer></body></html>';
 }
+
+
+/** Stable print QR landing while lot 001 is planned, not a physical registry entry. */
+const planned001=Object.freeze({
+ game:'pravo-na-oshibku', edition:'v1-0', lot:'001', date:'2026-12-25',
+ title:'Право на ошибку', version:'1.0', sku:'ПНО/К', rules:'qr/pravo-na-oshibku/'
+});
+export function plannedPhysicalRouteRecords(games=[],physical=[]){
+ const p=planned001;
+ if(!games.some(g=>g.slug===p.game && g.pageLayout?.qr?.enabled===true && g.pageLayout.qr.slug===p.game))return [];
+ const route='games/'+p.game+'/physical/'+p.edition+'/'+p.lot+'/info/';
+ if(physical.some(r=>r.route===route))return []; // Signed snapshot always replaces the plan on the same QR URL.
+ return [{route,title:'Антемика — '+p.title+' — планируемый тираж №'+p.lot,heading:p.title,description:'Информация о планируемом тираже',kind:'website',noindex:true,plannedPhysical:p}];
+}
+export function renderPlannedPhysicalRoute(rec,origin){
+ const p=rec.plannedPhysical,base=new URL(origin).pathname.replace(/\/$/,'')+'/',href=r=>esc(base+r);
+ const date=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(p.date+'T00:00:00Z'));
+ return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>'+esc(rec.title)+'</title><link rel="canonical" href="'+esc(origin+rec.route)+'"><style>'+css+'</style></head>'+
+ '<body><header><a href="'+href('')+'"><img src="'+href('logo.webp')+'" alt="Антемика"></a></header><main><section class="hero"><div><p class="eyebrow">Физическое издание '+esc(p.version)+' · Артикул '+esc(p.sku)+'</p><h1>'+esc(p.title)+'</h1></div></section>'+
+ '<section class="card"><h2>Тираж №'+esc(p.lot)+' планируется</h2><p>Плановая дата изготовления: <time datetime="'+esc(p.date)+'">'+esc(date)+'</time>.</p><p>Подтверждённые сведения о тираже появятся здесь после изготовления. Продажи не открыты.</p></section>'+
+ '<section class="card"><h2>Правила игры</h2><a class="button" href="'+href(p.rules)+'">Читать или скачать электронные правила</a></section>'+
+ '<section class="card"><h2>Условия издания</h2><nav><a href="'+href('legal/#license-b')+'">Приложение Б · Коммерческие условия</a><a href="'+href('legal/#license-v')+'">Приложение В · Фанатское творчество</a></nav></section></main>'+
+ '<footer><a href="'+href('games/'+p.game+'/')+'">Страница игры</a></footer></body></html>';
+}
