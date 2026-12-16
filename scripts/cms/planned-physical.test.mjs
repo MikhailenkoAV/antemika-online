@@ -15,8 +15,10 @@ test('holding page never claims manufacture, sale or a physical snapshot',()=>{
  const [rec]=plannedPhysicalRouteRecords([game]);
  const html=renderPlannedPhysicalRoute(rec,siteOrigin);
  assert.match(html,/noindex, nofollow/);
- assert.match(html,/Плановая дата изготовления: <time datetime="2026-12-25">/);
+ assert.match(html,/Дата выпуска игры: <time datetime="2026-12-25">/);
+ assert.match(html,/Первый тираж №001/);
  assert.match(html,/Продажи не открыты/);
+ assert.doesNotMatch(html,/Плановая дата|Игра выпущена|Дата изготовления/);
  assert.match(html,/qr\/pravo-na-oshibku\//);
  assert.match(html,/legal\/#license-b/);
  assert.match(html,/legal\/#license-v/);
