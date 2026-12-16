@@ -27,3 +27,14 @@ test('holding page never claims manufacture, sale or a physical snapshot',()=>{
  assert.ok(!sitemap([rec]).includes(route));
  assert.equal(renderRoute('',rec),html);
 });
+
+test('editorial release status/date are scoped to the first lot and never manufacture',()=>{
+  const entry={...game,pageLayout:{...game.pageLayout,editionNotice:{editionKey:'v1-0',lotKey:'001',status:'announced',releaseDate:'2027-01-03'}}};
+  const [rec]=plannedPhysicalRouteRecords([entry]);
+  const html=renderPlannedPhysicalRoute(rec,siteOrigin);
+  assert.match(html,/Готовится к выпуску/);
+  assert.match(html,/<time datetime="2027-01-03">/);
+  assert.doesNotMatch(html,/Дата изготовления|2026-12-25/);
+  const [other]=plannedPhysicalRouteRecords([{...entry,pageLayout:{...entry.pageLayout,editionNotice:{...entry.pageLayout.editionNotice,lotKey:'002'}}}]);
+  assert.match(renderPlannedPhysicalRoute(other,siteOrigin),/2026-12-25/);
+});
