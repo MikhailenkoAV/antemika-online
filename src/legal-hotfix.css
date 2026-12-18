@@ -4,10 +4,10 @@
 
 
 
-.legal-hotfix .legal-editions{font-size:.92em;opacity:.82}
 .legal-start{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1rem,3vw,2.4rem);margin-block:2rem}
 .legal-start>div{border-top:1px solid #ca975f;padding-top:.9rem;min-width:0}
 .legal-start h2,.legal-license-index h2{font-size:clamp(1.15rem,2vw,1.42rem);margin:.1rem 0 .45rem}
+.legal-start h2 a{font:inherit;line-height:1.2}
 .legal-start p{margin:0}
 .legal-license-index{border-inline-start:2px solid #ca975f;padding-inline-start:1rem;margin-block:1.75rem}
 .legal-license-index ul,.game-legal ul{padding-inline-start:1.25rem}
@@ -16,4 +16,4 @@
 .game-legal summary{cursor:pointer;padding-block:.65rem}
 .game-legal:focus-visible,.game-legal summary:focus-visible{outline:2px solid #eea562;outline-offset:3px}
 @media(max-width:700px){.legal-start{grid-template-columns:1fr;gap:.9rem}}
-@media print{.legal-start,.legal-license-index,.legal-editions{display:none!important}}
+@media print{.legal-start,.legal-license-index{display:none!important}}
